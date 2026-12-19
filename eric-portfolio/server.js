@@ -100,6 +100,7 @@ app.use('/api', (req, res, next) => {
 /* ---------- Rate limiters ---------- */
 const apiLimiter = rateLimit({ name: 'api', windowMs: 60_000, max: 120 });
 const formLimiter = rateLimit({ name: 'form', windowMs: 10 * 60_000, max: 8, message: 'Too many submissions. Please wait a few minutes and try again.' });
+const testimonialLimiter = rateLimit({ name: 'testimonial', windowMs: 10 * 60_000, max: 5, message: 'Too many feedback submissions. Please wait a few minutes and try again.' });
 const loginLimiter = rateLimit({ name: 'login', windowMs: 15 * 60_000, max: 5, message: 'Too many login attempts. Try again in 15 minutes.' });
 app.use('/api', apiLimiter);
 
@@ -185,14 +186,28 @@ const PAYSTACK_API = process.env.PAYSTACK_API || 'https://api.paystack.co';
 app.get('/api/config', (req, res) => res.json({ whatsapp: WHATSAPP, paymentsEnabled: !!PAYSTACK_KEY }));
 app.get('/api/images', (req, res) => res.json(db.images));
 app.get('/api/services', (req, res) => res.json(db.services));
-app.get('/api/portfolio', (req, res) => res.json(db.portfolio));
+app.get('/api/portfolio', (req, res) => res.json([...db.portfolio].sort((a, b) => Number(b.featured === true) - Number(a.featured === true) || (Number(a.displayOrder) || 999) - (Number(b.displayOrder) || 999))));
+app.post('/api/testimonials', testimonialLimiter, (req, res) => {
+  const b = req.body || {};
+  if (b.website) return res.json({ success: true });
+  if (b.consent !== true) return res.status(400).json({ error: 'Please confirm that this feedback is genuine and may be published after review.' });
+  const name = clean(b.name, 60), role = clean(b.role, 80), project = clean(b.project, 100), quote = clean(b.quote, 600);
+  const rating = Math.round(Number(b.rating) || 5);
+  if (name.length < 2 || project.length < 2 || quote.length < 10) return res.status(400).json({ error: 'Please provide your name, project and feedback (at least 10 characters).' });
+  if (rating < 1 || rating > 5) return res.status(400).json({ error: 'Please choose a valid rating.' });
+  if ((db.testimonials || []).length >= 100) return res.status(503).json({ error: 'Feedback submissions are temporarily closed.' });
+  db.testimonials.unshift({ id: crypto.randomUUID(), name, role, project, quote, rating, status: 'pending', featured: false, createdAt: new Date().toISOString() });
+  save();
+  res.status(201).json({ success: true, message: 'Thank you. Your feedback has been submitted for review.' });
+});
+
 app.get('/api/site', (req, res) => {
   const st = db.settings || {};
   res.json({
     stats: (st.stats || []).filter((x) => x && x.value && x.label),
     hours: String(st.hours || '').split('\n').map((l) => l.trim()).filter(Boolean),
     phone: st.phone || '', email: st.email || '', whatsapp: WHATSAPP,
-    testimonials: (db.testimonials || []).map(({ id, quote, name, role }) => ({ id, quote, name, role }))
+    testimonials: (db.testimonials || []).filter((t) => t.status !== 'pending' && t.status !== 'rejected' && t.featured !== false).map(({ id, quote, name, role, project, rating }) => ({ id, quote, name, role, project, rating }))
   });
 });
 
@@ -364,6 +379,29 @@ app.post('/api/admin/posts', requireAdmin, async (req, res) => {
   res.status(201).json({ success: true, post });
 });
 
+app.patch('/api/admin/posts/:id', requireAdmin, async (req, res) => {
+  const post = db.posts.find((p) => p.id === req.params.id);
+  if (!post) return res.status(404).json({ error: 'Lesson not found.' });
+  const title = clean(req.body?.title, 150), content = clean(req.body?.content, 8000);
+  const premium = clean(req.body?.premium, 40000);
+  const price = Math.round(Number(req.body?.price) || 0);
+  if (!title || !content) return res.status(400).json({ error: 'Title and content are required.' });
+  if (price < 0 || price > 10_000_000) return res.status(400).json({ error: 'Price must be between 0 and 10,000,000.' });
+  const fileId = clean(req.body?.fileId, 60), fileName = clean(req.body?.fileName, 100);
+  let file = post.file || null;
+  if (fileId) {
+    const st = FILE_ID.test(fileId) ? await storage.stat('private', fileId) : null;
+    if (!st) return res.status(400).json({ error: 'The uploaded attachment was not found. Please upload it again.' });
+    file = { id: fileId, name: safeFileName(fileName, extOf(fileId)), size: st.size };
+  }
+  if (price > 0 && !premium && !file) return res.status(400).json({ error: 'A paid lesson needs paid content: write it in the paid box, or attach a file.' });
+  const oldFileId = post.file?.id;
+  Object.assign(post, { title, content, premium, price, file, updatedAt: new Date().toISOString() });
+  save();
+  if (fileId && oldFileId && oldFileId !== fileId && FILE_ID.test(oldFileId)) storage.remove('private', oldFileId).catch(() => {});
+  res.json({ success: true, post });
+});
+
 app.delete('/api/admin/posts/:id', requireAdmin, (req, res) => {
   const gone = db.posts.find((p) => p.id === req.params.id);
   if (!gone) return res.status(404).json({ error: 'Not found.' });
@@ -429,39 +467,79 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const phone = clean(b.phone, 25), email = clean(b.email, 254).toLowerCase(), hours = clean(b.hours, 300);
   if (phone && !/^\+?[\d\s\-()]{7,25}$/.test(phone)) return res.status(400).json({ error: 'Please enter a valid phone number, or leave it empty.' });
   if (email && !EMAIL_RE.test(email)) return res.status(400).json({ error: 'Please enter a valid email address, or leave it empty.' });
-  if (hours.split('\n').length > 6) return res.status(400).json({ error: 'Availability can have at most 6 lines.' });
+  if (hours.split('\n').length > 7) return res.status(400).json({ error: 'Availability can have at most 7 days.' });
   db.settings = { stats, hours, phone, email }; save(); res.json({ success: true });
 });
 app.post('/api/admin/testimonials', requireAdmin, (req, res) => {
   const quote = clean(req.body?.quote, 600), name = clean(req.body?.name, 60), role = clean(req.body?.role, 60);
   if (quote.length < 10 || !name) return res.status(400).json({ error: 'Add the testimonial text (10+ characters) and the name of the person.' });
   if (db.testimonials.length >= 30) return res.status(400).json({ error: 'You already have 30 testimonials. Delete one first.' });
-  db.testimonials.unshift({ id: crypto.randomUUID(), quote, name, role, createdAt: new Date().toISOString() });
+  const project = clean(req.body?.project, 100), rating = Math.min(5, Math.max(1, Math.round(Number(req.body?.rating) || 5)));
+  db.testimonials.unshift({ id: crypto.randomUUID(), quote, name, role, project, rating, status: 'approved', featured: req.body?.featured !== false, createdAt: new Date().toISOString() });
   save(); res.status(201).json({ success: true });
 });
+app.patch('/api/admin/testimonials/:id', requireAdmin, (req, res) => {
+  const item = db.testimonials.find((t) => t.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Testimonial not found.' });
+  const b = req.body || {};
+  if (b.status !== undefined) {
+    if (!['pending', 'approved', 'rejected'].includes(b.status)) return res.status(400).json({ error: 'Invalid testimonial status.' });
+    item.status = b.status;
+  }
+  if (b.featured !== undefined) item.featured = !!b.featured;
+  if (b.name !== undefined) { const v = clean(b.name, 60); if (v.length < 2) return res.status(400).json({ error: 'Enter the client name.' }); item.name = v; }
+  if (b.role !== undefined) item.role = clean(b.role, 80);
+  if (b.project !== undefined) item.project = clean(b.project, 100);
+  if (b.quote !== undefined) { const v = clean(b.quote, 600); if (v.length < 10) return res.status(400).json({ error: 'Feedback must contain at least 10 characters.' }); item.quote = v; }
+  if (b.rating !== undefined) { const v = Math.round(Number(b.rating)); if (!Number.isFinite(v) || v < 1 || v > 5) return res.status(400).json({ error: 'Choose a rating from 1 to 5.' }); item.rating = v; }
+  item.updatedAt = new Date().toISOString(); save(); res.json({ success: true, testimonial: item });
+});
+
 app.delete('/api/admin/testimonials/:id', requireAdmin, (req, res) => {
   const n = db.testimonials.length; db.testimonials = db.testimonials.filter((t) => t.id !== req.params.id);
   if (db.testimonials.length === n) return res.status(404).json({ error: 'Not found.' });
   save(); res.json({ success: true });
 });
-app.post('/api/admin/portfolio', requireAdmin, async (req, res) => {
-  const title = clean(req.body?.title, 120), description = clean(req.body?.description, 600), category = clean(req.body?.category, 40);
-  const rawLink = clean(req.body?.link, 500), link = rawLink ? httpUrl(rawLink) : '';
-  const rawImage = clean(req.body?.image, 600); let image = '';
-  if (rawImage) {
-    if (LOCAL_SRC.test(rawImage)) {
-      if (!(await storage.stat('uploads', path.basename(rawImage)))) return res.status(400).json({ error: 'The uploaded picture was not found. Please upload it again.' });
-      image = rawImage;
-    } else {
-      const n = normalizeImageLink(rawImage);
-      if (n.error) return res.status(400).json({ error: n.error });
-      image = n.url;
-    }
+async function resolvePortfolioImage(rawImage) {
+  const raw = clean(rawImage, 600);
+  if (!raw) return '';
+  if (LOCAL_SRC.test(raw)) {
+    if (!(await storage.stat('uploads', path.basename(raw)))) throw new Error('The uploaded picture was not found. Please upload it again.');
+    return raw;
   }
-  if (!title && !image) return res.status(400).json({ error: 'Add a title or a picture.' });
-  if (rawLink && !link) return res.status(400).json({ error: 'Link must start with http:// or https://' });
-  db.portfolio.unshift({ id: crypto.randomUUID(), title, description, category, link, image, createdAt: new Date().toISOString() });
-  save(); res.status(201).json({ success: true });
+  const normalized = normalizeImageLink(raw);
+  if (normalized.error) throw new Error(normalized.error);
+  return normalized.url;
+}
+function portfolioFields(body, existing) {
+  const title = clean(body?.title, 120), description = clean(body?.description, 600), category = clean(body?.category, 40);
+  const rawLink = clean(body?.link, 500), link = rawLink ? httpUrl(rawLink) : '';
+  if (!title) throw new Error('Project title is required.');
+  if (rawLink && !link) throw new Error('Project link must start with http:// or https://');
+  const techStack = Array.isArray(body?.techStack) ? body.techStack.slice(0, 8).map((x) => clean(x, 24)).filter(Boolean) : (existing?.techStack || []);
+  const status = body?.status === 'in_progress' ? 'in_progress' : body?.status === 'completed' ? 'completed' : (existing?.status || 'completed');
+  const displayOrder = body?.displayOrder === undefined ? (existing?.displayOrder || 999) : Math.max(1, Math.min(999, Math.round(Number(body.displayOrder) || 999)));
+  return { title, description, category, link, role: clean(body?.role, 100), status, featured: body?.featured === undefined ? !!existing?.featured : !!body.featured, techStack, displayOrder };
+}
+app.post('/api/admin/portfolio', requireAdmin, async (req, res) => {
+  try {
+    const fields = portfolioFields(req.body || {}, null);
+    const image = await resolvePortfolioImage(req.body?.image);
+    db.portfolio.unshift({ id: crypto.randomUUID(), ...fields, image, createdAt: new Date().toISOString() });
+    save(); res.status(201).json({ success: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.patch('/api/admin/portfolio/:id', requireAdmin, async (req, res) => {
+  const item = db.portfolio.find((p) => p.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Project not found.' });
+  try {
+    const fields = portfolioFields(req.body || {}, item);
+    const image = req.body?.image ? await resolvePortfolioImage(req.body.image) : (item.image || '');
+    const oldImage = item.image;
+    Object.assign(item, fields, { image, updatedAt: new Date().toISOString() });
+    save(); if (image && image !== oldImage) dropIfUnused(oldImage);
+    res.json({ success: true, project: item });
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.delete('/api/admin/portfolio/:id', requireAdmin, (req, res) => {
   const gone = db.portfolio.find((x) => x.id === req.params.id);

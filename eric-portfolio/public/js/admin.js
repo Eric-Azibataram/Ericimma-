@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   var csrf = '', timer = null;
+  var overviewRange = '6m', settingsDirty = false, scheduleDirty = false;
   var loginView = $('#loginView'), dashView = $('#dashView'), dashMsg = $('#dashMsg');
   function call(url, method, body) {
     return api(url, { method: method, body: body, headers: { 'X-CSRF-Token': csrf } }).catch(function (e) {
@@ -74,34 +75,98 @@
   function uploadBlob(blob) {
     return uploadRequest('/api/admin/upload', { 'Content-Type': 'image/jpeg', 'X-CSRF-Token': csrf }, blob, 'Uploading image…');
   }
+  var pictureUnsaved = false, pictureDirtySlots = {};
   function buildSlots() {
     var wrap = $('#picSlots'); wrap.textContent = '';
     api('/api/images').then(function (imgs) {
       SLOTS.forEach(function (sl) {
-        var cur = imgs[sl.id], file = h('input', { type: 'file', accept: 'image/*' }), link = h('input', { type: 'url', placeholder: 'https://... (optional link instead)', maxlength: '600' });
-        var alt = h('input', { maxlength: '150', placeholder: 'Short description of the picture', value: cur && cur.alt ? cur.alt : '' });
-        var save = h('button', { class: 'btn sm', type: 'button', text: 'Save picture' });
-        var rm = h('button', { class: 'btn sm danger', type: 'button', text: 'Remove' });
+        var cur = imgs[sl.id], file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', 'aria-label': 'Choose ' + sl.label });
+        var link = h('input', { type: 'url', placeholder: 'Paste an HTTPS image link instead', maxlength: '600' });
+        var alt = h('input', { maxlength: '150', placeholder: 'Describe the picture for accessibility', value: cur && cur.alt ? cur.alt : '' });
+        var preview = h('img', { class: 'picture-preview-image', src: cur && cur.src ? cur.src : '', alt: cur && cur.alt ? cur.alt : '' });
+        var previewWrap = h('div', { class: 'picture-preview-wrap' }, cur && cur.src ? [preview] : [h('div', { class: 'picture-placeholder' }, [h('span', { text: 'EA' }), h('small', { text: 'No image saved' })])]);
+        var status = h('span', { class: 'picture-save-state saved', text: cur && cur.src ? 'Saved' : 'Not set' });
+        var save = h('button', { class: 'btn sm', type: 'button', text: 'Save picture', disabled: true });
+        var rm = h('button', { class: 'btn sm secondary', type: 'button', text: 'Remove picture', disabled: !(cur && cur.src) });
+        var objectUrl = '';
+        var dirty = false;
+        function markDirty() {
+          dirty = true; pictureDirtySlots[sl.id] = true; pictureUnsaved = Object.keys(pictureDirtySlots).length > 0;
+          status.textContent = 'Unsaved changes'; status.className = 'picture-save-state unsaved';
+          save.disabled = false;
+        }
+        function setPreview(src) {
+          previewWrap.textContent = '';
+          if (src) {
+            preview = h('img', { class: 'picture-preview-image', src: src, alt: alt.value || sl.label });
+            previewWrap.appendChild(preview);
+          } else {
+            previewWrap.appendChild(h('div', { class: 'picture-placeholder' }, [h('span', { text: 'EA' }), h('small', { text: 'No image selected' })]));
+          }
+        }
+        file.addEventListener('change', function () {
+          var selected = file.files && file.files[0];
+          if (!selected) return;
+          if (!/^image\/(jpeg|png|webp|gif)$/.test(selected.type)) { file.value = ''; fail(new Error('Choose a JPG, PNG, WebP or GIF image.')); return; }
+          if (selected.size > 20 * 1024 * 1024) { file.value = ''; fail(new Error('Choose an image smaller than 20 MB. It will be compressed before upload.')); return; }
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          objectUrl = URL.createObjectURL(selected); setPreview(objectUrl); link.value = ''; markDirty();
+        });
+        var zone = h('label', { class: 'picture-dropzone' }, [
+          h('span', { class: 'upload-symbol', text: '↑' }),
+          h('strong', { text: 'Drop an image here or tap to browse' }),
+          h('small', { text: 'JPG, PNG, WebP or GIF · compressed before upload' }),
+          file
+        ]);
+        zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('drag-active'); });
+        zone.addEventListener('dragleave', function () { zone.classList.remove('drag-active'); });
+        zone.addEventListener('drop', function (e) {
+          e.preventDefault(); zone.classList.remove('drag-active');
+          var dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (!dropped) return;
+          try { var transfer = new DataTransfer(); transfer.items.add(dropped); file.files = transfer.files; file.dispatchEvent(new Event('change')); }
+          catch (err) { fail(new Error('Please tap the upload area to choose your image.')); }
+        });
+        link.addEventListener('input', function () { if (link.value.trim()) { file.value = ''; if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; } setPreview(link.value.trim()); } markDirty(); });
+        alt.addEventListener('input', function () { if (preview && preview.tagName === 'IMG') preview.alt = alt.value; markDirty(); });
         save.addEventListener('click', async function () {
-          save.disabled = true;
+          save.disabled = true; status.textContent = 'Saving…'; status.className = 'picture-save-state saving';
           try {
             var src = link.value.trim();
-            if (file.files[0]) src = (await uploadBlob(await shrink(file.files[0]))).src;
-            if (!src) throw new Error('Choose a picture or paste a link first.');
+            if (file.files[0]) {
+              var compressed = await shrink(file.files[0]);
+              if (compressed.size > 6 * 1024 * 1024) throw new Error('This image is still too large after compression. Please choose another image.');
+              src = (await uploadBlob(compressed)).src;
+            }
+            if (!src) throw new Error('Choose an image or paste an HTTPS image link first.');
             await call('/api/admin/images/' + sl.id, 'PUT', { src: src, alt: alt.value });
-            notice(dashMsg, 'ok', 'Picture saved. Refresh your site to see it.'); buildSlots();
-          } catch (e) { fail(e); }
-          save.disabled = false;
+            dirty = false; delete pictureDirtySlots[sl.id]; pictureUnsaved = Object.keys(pictureDirtySlots).length > 0;
+            notice(dashMsg, 'ok', 'Picture saved successfully.');
+            if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
+            if (preview) preview.src = src; rm.disabled = false; save.disabled = true;
+            if (!pictureUnsaved) buildSlots();
+          } catch (e) { status.textContent = 'Not saved'; status.className = 'picture-save-state unsaved'; save.disabled = false; fail(e); }
         });
-        rm.addEventListener('click', function () { if (confirm('Remove this picture from your website?')) call('/api/admin/images/' + sl.id, 'DELETE').then(buildSlots).catch(fail); });
-        var kids = [h('strong', { text: sl.label }), h('p', { class: 'muted', text: sl.help })];
-        if (cur && cur.src) kids.push(h('img', { src: cur.src, alt: '' }));
-        kids.push(h('div', { class: 'stack' }, [h('div', {}, [h('label', { text: 'Upload from phone or computer' }), file]), h('div', {}, [h('label', { text: 'Or picture link' }), link]),
-          h('div', {}, [h('label', { text: 'Description' }), alt]), h('div', { class: 'row-actions' }, cur && cur.src ? [save, rm] : [save])]));
-        wrap.appendChild(h('div', { class: 'pic-row' }, kids));
+        rm.addEventListener('click', function () {
+          if (!cur || !cur.src || !confirm('Remove this picture from your website?')) return;
+          rm.disabled = true;
+          call('/api/admin/images/' + sl.id, 'DELETE').then(function () { delete pictureDirtySlots[sl.id]; pictureUnsaved = Object.keys(pictureDirtySlots).length > 0; notice(dashMsg, 'ok', 'Picture removed.'); buildSlots(); }).catch(function (e) { rm.disabled = false; fail(e); });
+        });
+        var card = h('article', { class: 'picture-manager-card' }, [
+          h('div', { class: 'picture-card-heading' }, [h('div', {}, [h('strong', { text: sl.label }), h('p', { class: 'muted', text: sl.help })]), status]),
+          previewWrap, zone,
+          h('div', { class: 'picture-link-field' }, [h('label', { text: 'Or use an image link' }), link]),
+          h('div', { class: 'picture-alt-field' }, [h('label', { text: 'Image description' }), alt]),
+          h('div', { class: 'row-actions picture-actions' }, [save, rm])
+        ]);
+        wrap.appendChild(card);
       });
-    }).catch(function () {});
+    }).catch(function (e) { fail(e); });
   }
+  window.addEventListener('beforeunload', function (e) {
+    if (!pictureUnsaved && !settingsDirty) return;
+    e.preventDefault(); e.returnValue = '';
+  });
 
   function who(b) {
     var kids = [h('strong', { text: b.name }), h('br'), (/^[\w.+\-]+@[\w.\-]+$/.test(b.email) ? h('a', { href: 'mailto:' + b.email, text: b.email }) : h('span', { text: b.email }))];
@@ -117,6 +182,7 @@
   async function load() {
     try {
       var d = await call('/api/admin/data', 'GET');
+      window.__ownerAdminData = d;
       var mailStatus = document.getElementById('mailStatus');
       if (mailStatus) { mailStatus.textContent = d.mail && d.mail.enabled ? 'Configured' : 'Action needed'; mailStatus.style.background = d.mail && d.mail.enabled ? '#e7f5ed' : '#f4eddf'; mailStatus.style.color = d.mail && d.mail.enabled ? '#286746' : '#81622d'; var setup = document.querySelector('.setup-panel'); if (setup) setup.classList.toggle('hidden', !!(d.mail && d.mail.enabled)); }
       renderOverview(d);
@@ -125,6 +191,7 @@
       $('#sBook').textContent = d.bookings.length;
       $('#sNew').textContent = d.bookings.filter(function (b) { return b.status === 'new'; }).length;
       $('#sSub').textContent = d.subscribers.length; $('#sPost').textContent = d.posts.length;
+      var subscriberCount = document.getElementById('subscriberCount'); if (subscriberCount) subscriberCount.textContent = d.subscribers.length.toLocaleString('en-NG');
 
       var bb = $('#bookBody'); bb.textContent = '';
       d.bookings.slice().reverse().forEach(function (b) {
@@ -141,28 +208,57 @@
 
       var pb = $('#postBody'); pb.textContent = '';
       d.posts.forEach(function (p) {
-        pb.appendChild(h('tr', {}, [cell(fmtDate(p.createdAt)), cell(p.title + (p.price > 0 ? '  (' + naira(p.price) + ')' : '') + (p.file ? '  [file: ' + p.file.name + ']' : '')),
-          h('td', {}, [btn('Delete', 'danger', function () { if (confirm('Delete this post?')) call('/api/admin/posts/' + p.id, 'DELETE').then(load).catch(fail); })])]));
+        var titleCell = h('td', {}, [
+          h('strong', { text: p.title }),
+          h('div', { class: 'post-meta' }, [
+            h('span', { class: 'status-pill ' + (p.price > 0 ? 'paid' : 'free'), text: p.price > 0 ? 'Paid' : 'Free' }),
+            p.file ? h('span', { class: 'attachment-chip', text: '↳ ' + p.file.name }) : h('span', { class: 'muted', text: 'No attachment' })
+          ])
+        ]);
+        var row = h('tr', { 'data-post-type': p.price > 0 ? 'paid' : 'free' }, [
+          cell(fmtDate(p.createdAt)), titleCell,
+          h('td', {}, [h('div', { class: 'row-actions' }, [
+            btn('Edit', 'secondary', function () { editPost(p); }),
+            btn('Delete', 'danger', function () { if (confirm('Delete this lesson? This cannot be undone.')) call('/api/admin/posts/' + p.id, 'DELETE').then(load).catch(fail); })
+          ])])
+        ]);
+        pb.appendChild(row);
       });
       var paidOrders = d.orders.filter(function (o) { return o.status === 'paid'; });
       $('#sRev').textContent = naira(paidOrders.reduce(function (t, o) { return t + o.amount; }, 0));
       var ob = $('#ordBody'); ob.textContent = '';
       d.orders.slice().reverse().forEach(function (o) {
-        ob.appendChild(h('tr', {}, [cell(fmtDate(o.createdAt)), cell(o.title), cell(o.email), cell(naira(o.amount)), cell(o.status)]));
+        ob.appendChild(h('tr', {}, [cell(fmtDate(o.createdAt)), cell(o.title), cell(o.email), cell(naira(o.amount)), h('td', {}, [h('span', { class: 'status-pill order-' + String(o.status || 'pending').toLowerCase(), text: o.status || 'Pending' })])]));
       });
       if (!d.orders.length) ob.appendChild(h('tr', {}, [h('td', { colspan: 5, text: 'No lesson sales yet.' })]));
 
       if (!settingsFilled && d.settings) {
         settingsFilled = true; var st = d.settings;
         for (var i = 0; i < 4; i++) { var row = (st.stats || [])[i] || {}; $('#st' + i + 'v').value = row.value || ''; $('#st' + i + 'l').value = row.label || ''; }
-        $('#sPhone').value = st.phone || ''; $('#sEmail').value = st.email || ''; $('#sHours').value = st.hours || '';
+        $('#sPhone').value = st.phone || ''; $('#sEmail').value = st.email || ''; $('#sHours').value = st.hours || ''; renderWeeklySchedule(st.hours || ''); updateStatsPreview();
       }
-      var tb = $('#tstBody'); tb.textContent = '';
-      (d.testimonials || []).forEach(function (t) {
-        tb.appendChild(h('tr', {}, [cell(t.name + (t.role ? ' (' + t.role + ')' : '')), cell(t.quote, 'wrap'),
-          h('td', {}, [btn('Delete', 'danger', function () { if (confirm('Delete this testimonial?')) call('/api/admin/testimonials/' + t.id, 'DELETE').then(load).catch(fail); })])]));
+      var tb = $('#tstBody'), pendingTb = $('#tstPendingBody'); tb.textContent = ''; pendingTb.textContent = '';
+      var allTestimonials = d.testimonials || [], pendingTestimonials = allTestimonials.filter(function (t) { return t.status === 'pending'; });
+      var approvedTestimonials = allTestimonials.filter(function (t) { return t.status !== 'pending' && t.status !== 'rejected'; });
+      pendingTestimonials.forEach(function (t) {
+        var actions = h('div', { class: 'row-actions' }, [
+          btn('Approve', '', function () { call('/api/admin/testimonials/' + t.id, 'PATCH', { status: 'approved' }).then(load).catch(fail); }),
+          btn('Edit', 'secondary', function () { editTestimonial(t); }),
+          btn('Reject', 'danger', function () { if (confirm('Reject this submission? It will not appear publicly.')) call('/api/admin/testimonials/' + t.id, 'PATCH', { status: 'rejected' }).then(load).catch(fail); })
+        ]);
+        pendingTb.appendChild(h('tr', {}, [cell(t.name + (t.role ? ' · ' + t.role : '') + (t.project ? ' · ' + t.project : '')), cell(t.quote, 'wrap'), h('td', {}, [actions])]));
       });
-      if (!(d.testimonials || []).length) tb.appendChild(h('tr', {}, [h('td', { colspan: 3, text: 'No testimonials yet.' })]));
+      if (!pendingTestimonials.length) pendingTb.appendChild(h('tr', {}, [h('td', { colspan: 3, text: 'No pending submissions.' })]));
+      approvedTestimonials.forEach(function (t) {
+        var featured = h('input', { type: 'checkbox' }); featured.checked = t.featured !== false;
+        featured.addEventListener('change', function () { call('/api/admin/testimonials/' + t.id, 'PATCH', { featured: featured.checked }).then(load).catch(fail); });
+        var actions = h('div', { class: 'row-actions' }, [
+          btn('Edit', 'secondary', function () { editTestimonial(t); }),
+          btn('Delete', 'danger', function () { if (confirm('Delete this testimonial?')) call('/api/admin/testimonials/' + t.id, 'DELETE').then(load).catch(fail); })
+        ]);
+        tb.appendChild(h('tr', {}, [cell(t.name + (t.role ? ' · ' + t.role : '') + (t.project ? ' · ' + t.project : '')), h('td', { class: 'wrap' }, [h('p', { text: t.quote }), t.rating ? h('span', { class: 'testimonial-stars', text: '★'.repeat(Math.max(1, Math.min(5, Number(t.rating)))) }) : h('span', {})]), h('td', {}, [featured]), h('td', {}, [actions])]));
+      });
+      if (!approvedTestimonials.length) tb.appendChild(h('tr', {}, [h('td', { colspan: 4, text: 'No approved testimonials yet.' })]));
 
       var sv = $('#svcBody'); sv.textContent = '';
       d.services.forEach(function (x) {
@@ -173,10 +269,16 @@
             btn('Delete', 'danger', function () { if (confirm('Delete this service?')) call('/api/admin/services/' + x.id, 'DELETE').then(load).catch(fail); })])])]));
       });
       var po = $('#porBody'); po.textContent = '';
-      d.portfolio.forEach(function (x) {
-        var first = h('td', {}, x.image ? [h('img', { class: 'thumb', src: x.image, alt: '', referrerpolicy: 'no-referrer' }), h('span', { text: x.title || '(picture)' })] : [h('span', { text: x.title })]);
-        po.appendChild(h('tr', {}, [first, cell(x.category || ''),
-          h('td', {}, [btn('Delete', 'danger', function () { if (confirm('Delete this project?')) call('/api/admin/portfolio/' + x.id, 'DELETE').then(load).catch(fail); })])]));
+      d.portfolio.slice().sort(function (a,b) { return Number(b.featured === true) - Number(a.featured === true) || (Number(a.displayOrder) || 999) - (Number(b.displayOrder) || 999); }).forEach(function (x) {
+        var projectName = h('div', { class: 'portfolio-admin-name' }, [
+          x.image ? h('img', { class: 'thumb', src: x.image, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'thumb-placeholder', text: 'EA' }),
+          h('div', {}, [h('strong', { text: x.title || '(untitled project)' }), h('small', { text: (x.status === 'in_progress' ? 'In Progress' : 'Completed') + (x.featured ? ' · Featured' : '') })])
+        ]);
+        po.appendChild(h('tr', {}, [h('td', {}, [projectName]), cell(x.category || ''),
+          h('td', {}, [h('div', { class: 'row-actions' }, [
+            btn('Edit', 'secondary', function () { editProject(x); }),
+            btn('Delete', 'danger', function () { if (confirm('Delete this project?')) call('/api/admin/portfolio/' + x.id, 'DELETE').then(load).catch(fail); })
+          ])])]));
       });
       if (!d.portfolio.length) po.appendChild(h('tr', {}, [h('td', { colspan: 3, text: 'No projects yet. Add your best work above.' })]));
 
@@ -203,59 +305,212 @@
   function uploadFile(f) {
     return uploadRequest('/api/admin/upload-file', { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf, 'X-File-Name': encodeURIComponent(f.name) }, f, 'Uploading masterclass file…');
   }
+  function updateLessonPreview() {
+    var title = $('#pTitle').value.trim(), content = $('#pContent').value.trim(), price = Number($('#pPrice').value) || 0, file = $('#pFile').files[0];
+    $('#previewTitle').textContent = title || 'Your lesson title';
+    $('#previewExcerpt').textContent = content ? (content.length > 180 ? content.slice(0, 180).trim() + '…' : content) : 'Your public preview will appear here as you type.';
+    $('#previewPrice').textContent = price > 0 ? 'Paid' : 'Free';
+    $('#previewAmount').textContent = price > 0 ? naira(price) : 'Free';
+    $('#previewAttachment').textContent = file ? file.name : ($('#pEditId').value ? 'Existing attachment retained unless replaced' : 'No attachment selected');
+  }
+  function resetPostEditor() {
+    $('#postForm').reset(); $('#pEditId').value = '';
+    $('#postEditorHeading').textContent = 'Publish a lesson or announcement';
+    $('#postSubmitBtn').textContent = 'Publish lesson';
+    $('#cancelPostEdit').classList.add('hidden');
+    updateLessonPreview();
+  }
+  function editPost(post) {
+    openSection('lessons');
+    $('#pEditId').value = post.id; $('#pTitle').value = post.title || '';
+    $('#pContent').value = post.content || ''; $('#pPrice').value = String(post.price || 0);
+    $('#pPremium').value = post.premium || '';
+    $('#pFile').value = '';
+    $('#postEditorHeading').textContent = 'Edit lesson';
+    $('#postSubmitBtn').textContent = 'Save lesson changes';
+    $('#cancelPostEdit').classList.remove('hidden');
+    updateLessonPreview();
+    $('#pTitle').focus();
+    window.scrollTo(0, 0);
+  }
+  ['pTitle','pContent','pPrice','pFile'].forEach(function (id) { $('#' + id).addEventListener('input', updateLessonPreview); $('#' + id).addEventListener('change', updateLessonPreview); });
+  $('#cancelPostEdit').addEventListener('click', resetPostEditor);
   $('#postForm').addEventListener('submit', async function (e) {
     e.preventDefault();
-    var btn = $('#postForm').querySelector('button[type=submit]'); btn.disabled = true;
+    var submit = $('#postSubmitBtn'); submit.disabled = true;
     try {
-      var fileId = '', fileName = '', f = $('#pFile').files[0];
-      if (f) { notice(dashMsg, 'ok', 'Uploading your file, please wait...'); var up = await uploadFile(f); fileId = up.fileId; fileName = up.name; }
-      await call('/api/admin/posts', 'POST', { title: $('#pTitle').value, content: $('#pContent').value, price: $('#pPrice').value, premium: $('#pPremium').value, fileId: fileId, fileName: fileName });
-      $('#postForm').reset(); notice(dashMsg, 'ok', 'Published!'); load();
+      var editId = $('#pEditId').value, fileId = '', fileName = '', f = $('#pFile').files[0];
+      if (f) {
+        if (f.size > 25 * 1024 * 1024) throw new Error('The attachment must be 25 MB or smaller.');
+        if (!/\.(pdf|doc|docx|pptx|xlsx|zip)$/i.test(f.name)) throw new Error('Choose a PDF, Word, PowerPoint, Excel or ZIP file.');
+        notice(dashMsg, 'ok', 'Uploading your file, please wait...');
+        var up = await uploadFile(f); fileId = up.fileId; fileName = up.name;
+      }
+      var payload = { title: $('#pTitle').value, content: $('#pContent').value, price: $('#pPrice').value, premium: $('#pPremium').value, fileId: fileId, fileName: fileName };
+      await call(editId ? '/api/admin/posts/' + editId : '/api/admin/posts', editId ? 'PATCH' : 'POST', payload);
+      resetPostEditor(); notice(dashMsg, 'ok', editId ? 'Lesson changes saved.' : 'Lesson published.'); load();
     } catch (err) { fail(err); }
-    btn.disabled = false;
+    submit.disabled = false;
   });
+  var WEEK_DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  function renderWeeklySchedule(raw) {
+    var host = document.getElementById('weeklySchedule'), note = document.getElementById('legacyHoursNote');
+    if (!host) return;
+    var parsed = {}, legacy = [];
+    String(raw || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (line) {
+      var m = /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*:\s*(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/i.exec(line);
+      if (m) parsed[m[1].toLowerCase()] = { from: m[2], to: m[3] }; else legacy.push(line);
+    });
+    if (note) { note.textContent = legacy.length ? 'Existing availability note: ' + legacy.join(' · ') + '. Editing the weekly schedule will replace this note.' : ''; note.classList.toggle('hidden', !legacy.length); }
+    host.textContent = '';
+    WEEK_DAYS.forEach(function (day) {
+      var value = parsed[day.toLowerCase()] || {}, toggle = h('input', { type: 'checkbox', class: 'day-toggle' });
+      toggle.checked = !!value.from;
+      var from = h('input', { type: 'time', value: value.from || '09:00', disabled: !toggle.checked, 'aria-label': day + ' start time' });
+      var to = h('input', { type: 'time', value: value.to || '17:00', disabled: !toggle.checked, 'aria-label': day + ' end time' });
+      var row = h('div', { class: 'weekly-day-row' }, [
+        h('label', { class: 'weekly-day-name' }, [toggle, h('span', { text: day })]),
+        h('div', { class: 'weekly-time-fields' }, [from, h('span', { text: 'to' }), to])
+      ]);
+      toggle.addEventListener('change', function () { from.disabled = !toggle.checked; to.disabled = !toggle.checked; markSettingsDirty(true); });
+      [from,to].forEach(function (input) { input.addEventListener('change', function () { markSettingsDirty(true); }); });
+      host.appendChild(row);
+    });
+    scheduleDirty = false;
+  }
+  function serializeWeeklySchedule() {
+    var lines = [];
+    document.querySelectorAll('.weekly-day-row').forEach(function (row, i) {
+      var toggle = row.querySelector('.day-toggle'), times = row.querySelectorAll('input[type=time]');
+      if (toggle && toggle.checked && times.length === 2) {
+        if (times[0].value >= times[1].value) throw new Error(WEEK_DAYS[i] + ': end time must be later than start time.');
+        lines.push(WEEK_DAYS[i] + ': ' + times[0].value + ' - ' + times[1].value);
+      }
+    });
+    $('#sHours').value = lines.join('\n');
+  }
+  function updateStatsPreview() {
+    var host = document.getElementById('statsPreview'); if (!host) return;
+    host.textContent = '';
+    var any = false;
+    for (var i = 0; i < 4; i++) {
+      var value = $('#st' + i + 'v').value.trim(), label = $('#st' + i + 'l').value.trim();
+      if (!value || !label) continue;
+      any = true; host.appendChild(h('div', { class: 'stats-preview-card' }, [h('strong', { text: value }), h('small', { text: label })]));
+    }
+    if (!any) host.appendChild(h('p', { class: 'muted', text: 'Homepage statistics preview will appear here when you add real figures.' }));
+  }
+  function markSettingsDirty(schedule) {
+    settingsDirty = true; if (schedule) scheduleDirty = true;
+    var bar = document.getElementById('settingsStickySave'); if (bar) bar.classList.remove('hidden');
+  }
+  document.querySelectorAll('#setForm input, #setForm textarea, #setForm select').forEach(function (input) {
+    input.addEventListener('input', function () { markSettingsDirty(false); if (/^st[0-3][vl]$/.test(input.id)) updateStatsPreview(); });
+    input.addEventListener('change', function () { markSettingsDirty(false); if (/^st[0-3][vl]$/.test(input.id)) updateStatsPreview(); });
+  });
+  var stickySettingsButton = document.getElementById('settingsStickyButton');
+  if (stickySettingsButton) stickySettingsButton.addEventListener('click', function () { $('#setForm').requestSubmit(); });
   $('#setForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var stats = []; for (var i = 0; i < 4; i++) stats.push({ value: $('#st' + i + 'v').value, label: $('#st' + i + 'l').value });
+    try { if (scheduleDirty) serializeWeeklySchedule(); } catch (err) { fail(err); return; }
     call('/api/admin/settings', 'PUT', { stats: stats, phone: $('#sPhone').value, email: $('#sEmail').value, hours: $('#sHours').value })
-      .then(function () { notice(dashMsg, 'ok', 'Saved. Refresh your home page to see it.'); }).catch(fail);
+      .then(function () { settingsDirty = false; scheduleDirty = false; $('#settingsStickySave').classList.add('hidden'); notice(dashMsg, 'ok', 'Settings saved successfully.'); })
+      .catch(fail);
   });
+  function editTestimonial(t) {
+    openSection('testimonials');
+    $('#tEditId').value = t.id; $('#tQuote').value = t.quote || ''; $('#tName').value = t.name || '';
+    $('#tRole').value = t.role || ''; $('#tProject').value = t.project || ''; $('#tRating').value = String(t.rating || 5);
+    $('#tFeatured').checked = t.featured !== false;
+    $('#tstSubmitBtn').textContent = 'Save testimonial'; $('#tstCancelEdit').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+  function resetTestimonialForm() {
+    $('#tstForm').reset(); $('#tEditId').value = ''; $('#tRating').value = '5'; $('#tFeatured').checked = true;
+    $('#tstSubmitBtn').textContent = 'Add testimonial'; $('#tstCancelEdit').classList.add('hidden');
+  }
+  $('#tstCancelEdit').addEventListener('click', resetTestimonialForm);
   $('#tstForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    call('/api/admin/testimonials', 'POST', { quote: $('#tQuote').value, name: $('#tName').value, role: $('#tRole').value })
-      .then(function () { $('#tstForm').reset(); notice(dashMsg, 'ok', 'Testimonial added.'); load(); }).catch(fail);
+    var id = $('#tEditId').value, payload = { quote: $('#tQuote').value, name: $('#tName').value, role: $('#tRole').value, project: $('#tProject').value, rating: $('#tRating').value, featured: $('#tFeatured').checked };
+    call(id ? '/api/admin/testimonials/' + id : '/api/admin/testimonials', id ? 'PATCH' : 'POST', payload)
+      .then(function () { resetTestimonialForm(); notice(dashMsg, 'ok', id ? 'Testimonial updated.' : 'Testimonial added.'); load(); }).catch(fail);
   });
   $('#svcForm').addEventListener('submit', function (e) {
     e.preventDefault();
     call('/api/admin/services', 'POST', { name: $('#sName').value, description: $('#sDesc').value, price: $('#sPrice').value, unit: $('#sUnit').value })
       .then(function () { $('#svcForm').reset(); notice(dashMsg, 'ok', 'Service added.'); load(); }).catch(fail);
   });
+  function projectPayload(image) {
+    return {
+      title: $('#oTitle').value, category: $('#oCat').value, description: $('#oDesc').value,
+      link: $('#oLink').value, role: $('#oRole').value, status: $('#oStatus').value,
+      featured: $('#oFeatured').checked, techStack: $('#oTechStack').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean),
+      displayOrder: $('#oOrder').value, image: image || ''
+    };
+  }
+  function editProject(project) {
+    openSection('portfolio');
+    $('#oEditId').value = project.id; $('#oTitle').value = project.title || ''; $('#oCat').value = project.category || '';
+    $('#oDesc').value = project.description || ''; $('#oLink').value = project.link || ''; $('#oRole').value = project.role || '';
+    $('#oStatus').value = project.status || 'completed'; $('#oFeatured').checked = !!project.featured;
+    $('#oTechStack').value = (project.techStack || []).join(', '); $('#oOrder').value = String(project.displayOrder || 10);
+    $('#porSubmitBtn').textContent = 'Save project changes'; $('#porCancelEdit').classList.remove('hidden');
+    $('#portfolioPreview').textContent = project.image ? 'Current thumbnail is saved. Select a new image to replace it.' : 'No thumbnail saved yet.';
+    window.scrollTo(0, 0);
+  }
+  function resetProjectForm() {
+    $('#porForm').reset(); $('#oEditId').value = ''; $('#oStatus').value = 'completed'; $('#oOrder').value = '10';
+    $('#porSubmitBtn').textContent = 'Add project'; $('#porCancelEdit').classList.add('hidden'); $('#portfolioPreview').textContent = '';
+  }
+  $('#porCancelEdit').addEventListener('click', resetProjectForm);
+  $('#prefillShopa').addEventListener('click', function () {
+    resetProjectForm();
+    $('#oTitle').value = 'Shopa'; $('#oCat').value = 'E-commerce / Marketplace';
+    $('#oDesc').value = 'A mobile-first marketplace platform being developed to help Nigerian small businesses present their products online and connect with customers.';
+    $('#oLink').value = 'https://shopa-2.onrender.com'; $('#oRole').value = 'Founder and Product Developer';
+    $('#oStatus').value = 'in_progress'; $('#oFeatured').checked = true; $('#oTechStack').value = 'Supabase, Render'; $('#oOrder').value = '1';
+    notice(dashMsg, 'ok', 'Shopa details are ready. Add its thumbnail, confirm the live link, then save the project.');
+    $('#oTitle').focus();
+  });
   $('#porForm').addEventListener('submit', async function (e) {
     e.preventDefault();
-    var btn = $('#porForm').querySelector('button[type=submit]'); btn.disabled = true;
+    var submit = $('#porSubmitBtn'); submit.disabled = true;
     try {
-      var files = [].slice.call($('#oFiles').files), title = $('#oTitle').value;
-      var base = { category: $('#oCat').value, description: $('#oDesc').value, link: $('#oLink').value };
+      var editId = $('#oEditId').value, files = [].slice.call($('#oFiles').files), title = $('#oTitle').value;
+      if (editId && files.length > 1) throw new Error('Choose one replacement thumbnail when editing a project.');
+      var image = $('#oImgLink').value.trim();
       if (files.length) {
-        for (var i = 0; i < files.length; i++) {
-          notice(dashMsg, 'ok', 'Uploading picture ' + (i + 1) + ' of ' + files.length + '...');
-          var up = await uploadBlob(await shrink(files[i], 2000));
-          await call('/api/admin/portfolio', 'POST', Object.assign({}, base, { title: files.length === 1 ? title : (title ? title + ' ' + (i + 1) : ''), image: up.src }));
+        if (editId) {
+          var replacement = await uploadBlob(await shrink(files[0], 2000)); image = replacement.src;
+        } else {
+          for (var i = 0; i < files.length; i++) {
+            var up = await uploadBlob(await shrink(files[i], 2000));
+            var payload = projectPayload(up.src);
+            if (files.length > 1 && title) payload.title = title + ' ' + (i + 1);
+            await call('/api/admin/portfolio', 'POST', payload);
+          }
         }
-      } else {
-        await call('/api/admin/portfolio', 'POST', Object.assign({}, base, { title: title, image: $('#oImgLink').value.trim() }));
       }
-      $('#porForm').reset(); notice(dashMsg, 'ok', 'Added to your portfolio.'); load();
+      if (!files.length || editId) {
+        var payloadSingle = projectPayload(image);
+        await call(editId ? '/api/admin/portfolio/' + editId : '/api/admin/portfolio', editId ? 'PATCH' : 'POST', payloadSingle);
+      }
+      resetProjectForm(); notice(dashMsg, 'ok', editId ? 'Project updated.' : 'Project added.'); load();
     } catch (err) { fail(err); }
-    btn.disabled = false;
+    submit.disabled = false;
   });
 
   function openSection(name) {
+    var currentPanel = document.querySelector('.admin-section.active');
+    if (pictureUnsaved && currentPanel && currentPanel.getAttribute('data-panel') === 'pictures' && name !== 'pictures') { if (!confirm('You have unsaved picture changes. Leave this section without saving?')) return false; pictureDirtySlots = {}; pictureUnsaved = false; buildSlots(); }
     document.querySelectorAll('.admin-section').forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-panel') === name); });
     document.querySelectorAll('.nav-item').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-section') === name); });
     var active = document.querySelector('.nav-item[data-section="' + name + '"]');
     var title = document.getElementById('sectionTitle'); if (title) title.textContent = active ? active.textContent.trim() : 'Overview';
     window.scrollTo(0, 0);
+    return true;
   }
   document.querySelectorAll('.nav-item').forEach(function (b) { b.addEventListener('click', function () { openSection(b.getAttribute('data-section')); closeMobileNav(); }); });
   var menuBtn = document.getElementById('mobileMenuBtn'), sidebar = document.querySelector('.admin-sidebar'), navBackdrop = document.getElementById('adminNavBackdrop');
@@ -268,9 +523,22 @@
     input.addEventListener('input', function () {
       var body = document.getElementById(input.getAttribute('data-filter')); if (!body) return;
       var q = input.value.toLowerCase();
+      if (body.id === 'postBody') { applyPostFilters(); return; }
       Array.prototype.forEach.call(body.querySelectorAll('tr'), function (tr) { tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) < 0; });
     });
   });
+  function applyPostFilters() {
+    var body = document.getElementById('postBody'), search = document.querySelector('[data-filter="postBody"]'), type = document.getElementById('postTypeFilter');
+    if (!body) return;
+    var q = search ? search.value.toLowerCase() : '', kind = type ? type.value : 'all';
+    Array.prototype.forEach.call(body.querySelectorAll('tr[data-post-type]'), function (tr) {
+      var matchesText = !q || tr.textContent.toLowerCase().indexOf(q) >= 0;
+      var matchesType = kind === 'all' || tr.getAttribute('data-post-type') === kind;
+      tr.hidden = !(matchesText && matchesType);
+    });
+  }
+  var postTypeFilter = document.getElementById('postTypeFilter');
+  if (postTypeFilter) postTypeFilter.addEventListener('change', applyPostFilters);
   var themeToggle = document.getElementById('themeToggle');
   try { if (localStorage.getItem('owner-admin-theme') === 'dark') document.body.classList.add('dark'); } catch (e) {}
   if (themeToggle) themeToggle.addEventListener('click', function () {
@@ -279,32 +547,138 @@
   });
   function renderOverview(d) {
     var chart = document.getElementById('salesChart'), feed = document.getElementById('activityFeed');
+    var summary = document.getElementById('chartSummary'), breakdown = document.getElementById('lessonBreakdown');
     if (!chart || !feed) return;
-    var now = new Date(), months = [];
-    for (var i = 5; i >= 0; i--) { var dt = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ key: dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0'), label: dt.toLocaleDateString(undefined,{month:'short'}), total: 0 }); }
-    (d.orders || []).forEach(function (o) {
-      if (o.status !== 'paid') return;
-      var dt = new Date(o.createdAt), key = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0');
-      var m = months.find(function (x) { return x.key === key; }); if (m) m.total += Number(o.amount) || 0;
+    var now = new Date(), range = overviewRange || '6m', startDate, count, labels = [], bucketStarts = [], bucketEnds = [];
+    if (range === '7d' || range === '30d') {
+      var days = range === '7d' ? 7 : 30;
+      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+      count = range === '7d' ? 7 : 6;
+      var span = range === '7d' ? 1 : 5;
+      for (var di = 0; di < count; di++) {
+        var ds = new Date(startDate); ds.setDate(ds.getDate() + di * span);
+        var de = new Date(ds); de.setDate(de.getDate() + span);
+        if (range === '7d') de.setDate(de.getDate() + 1);
+        bucketStarts.push(ds); bucketEnds.push(de);
+        labels.push(range === '7d' ? ds.toLocaleDateString('en-NG', { weekday: 'short' }) : ds.toLocaleDateString('en-NG', { day: 'numeric', month: 'short' }));
+      }
+    } else {
+      count = range === '12m' ? 12 : 6;
+      startDate = new Date(now.getFullYear(), now.getMonth() - (count - 1), 1);
+      for (var mi = 0; mi < count; mi++) {
+        var ms = new Date(startDate.getFullYear(), startDate.getMonth() + mi, 1);
+        bucketStarts.push(ms); bucketEnds.push(new Date(ms.getFullYear(), ms.getMonth() + 1, 1));
+        labels.push(ms.toLocaleDateString('en-NG', { month: 'short', year: count === 12 ? '2-digit' : undefined }));
+      }
+    }
+    var endDate = range === '7d' || range === '30d' ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) : new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    var paid = (d.orders || []).filter(function (o) {
+      if (o.status !== 'paid') return false;
+      var dt = new Date(o.paidAt || o.createdAt);
+      return !isNaN(dt.getTime()) && dt >= startDate && dt < endDate;
     });
-    var max = Math.max.apply(null, months.map(function (m) { return m.total; }).concat([1]));
+    var totals = bucketStarts.map(function () { return 0; });
+    paid.forEach(function (o) {
+      var dt = new Date(o.paidAt || o.createdAt), idx = -1;
+      for (var i = 0; i < bucketStarts.length; i++) if (dt >= bucketStarts[i] && dt < bucketEnds[i]) { idx = i; break; }
+      if (idx >= 0) totals[idx] += Number(o.amount) || 0;
+    });
+    var totalRevenue = paid.reduce(function (sum, o) { return sum + (Number(o.amount) || 0); }, 0);
+    var compactMoney = function (n) { return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 }); };
+    if (summary) {
+      summary.textContent = '';
+      [
+        { label: 'Revenue in period', value: compactMoney(totalRevenue) },
+        { label: 'Paid orders', value: String(paid.length) },
+        { label: 'Average order', value: compactMoney(paid.length ? totalRevenue / paid.length : 0) }
+      ].forEach(function (item) {
+        summary.appendChild(h('div', { class: 'chart-kpi' }, [h('small', { text: item.label }), h('strong', { text: item.value })]));
+      });
+    }
     chart.textContent = '';
-    var bars = h('div', { class: 'chart-bars' });
-    months.forEach(function (m) {
-      var col = h('div', { class: 'chart-col' }), amount = h('span', { class: 'chart-amount', text: m.total ? naira(m.total) : '—' });
-      var track = h('div', { class: 'chart-track' }), bar = h('div', { class: 'chart-bar' });
-      bar.style.height = Math.max(3, Math.round(m.total / max * 100)) + '%'; track.appendChild(bar);
-      col.appendChild(amount); col.appendChild(track); col.appendChild(h('small', { text: m.label })); bars.appendChild(col);
-    });
-    chart.appendChild(bars);
+    var nonZero = totals.some(function (v) { return v > 0; });
+    if (!nonZero) {
+      chart.appendChild(h('div', { class: 'chart-empty' }, [
+        h('span', { class: 'chart-empty-icon', text: '↗' }),
+        h('strong', { text: 'No paid lesson sales in this period' }),
+        h('p', { class: 'muted', text: 'When a customer completes a lesson payment, your revenue trend will appear here.' })
+      ]));
+    } else {
+      var ns = 'http://www.w3.org/2000/svg', width = 720, height = 250, left = 58, right = 18, top = 18, bottom = 42;
+      var plotW = width - left - right, plotH = height - top - bottom;
+      var maxVal = Math.max.apply(null, totals.concat([1])) * 1.15;
+      var svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Revenue chart for selected period'); svg.classList.add('revenue-svg');
+      function node(tag, attrs, text) {
+        var el = document.createElementNS(ns, tag);
+        Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+        if (text !== undefined) el.textContent = text;
+        return el;
+      }
+      for (var gi = 0; gi <= 4; gi++) {
+        var gy = top + plotH * gi / 4, gv = maxVal * (4 - gi) / 4;
+        svg.appendChild(node('line', { x1: left, y1: gy, x2: width - right, y2: gy, class: 'chart-gridline' }));
+        svg.appendChild(node('text', { x: left - 10, y: gy + 4, 'text-anchor': 'end', class: 'chart-axis-label' }, gv >= 1000000 ? '₦' + (gv / 1000000).toFixed(1) + 'm' : gv >= 1000 ? '₦' + (gv / 1000).toFixed(0) + 'k' : '₦' + Math.round(gv)));
+      }
+      var pts = totals.map(function (v, i) {
+        var x = left + (count === 1 ? plotW / 2 : plotW * i / (count - 1));
+        return { x: x, y: top + plotH - (v / maxVal) * plotH, value: v, label: labels[i] };
+      });
+      var linePath = pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x + ' ' + p.y; }).join(' ');
+      var areaPath = linePath + ' L' + pts[pts.length - 1].x + ' ' + (top + plotH) + ' L' + pts[0].x + ' ' + (top + plotH) + ' Z';
+      svg.appendChild(node('path', { d: areaPath, class: 'chart-area' }));
+      svg.appendChild(node('path', { d: linePath, class: 'chart-line' }));
+      pts.forEach(function (p) {
+        var circle = node('circle', { cx: p.x, cy: p.y, r: 4.5, class: 'chart-point', tabindex: '0' });
+        circle.appendChild(node('title', {}, p.label + ': ' + compactMoney(p.value)));
+        svg.appendChild(circle);
+      });
+      var stride = range === '12m' ? 2 : range === '30d' ? 1 : 1;
+      pts.forEach(function (p, i) {
+        if (range === '30d' && i % stride !== 0) return;
+        svg.appendChild(node('text', { x: p.x, y: height - 12, 'text-anchor': 'middle', class: 'chart-axis-label' }, p.label));
+      });
+      chart.appendChild(svg);
+    }
+    if (breakdown) {
+      breakdown.textContent = '';
+      var grouped = {};
+      paid.forEach(function (o) {
+        var key = o.postId || o.title || 'lesson';
+        if (!grouped[key]) grouped[key] = { title: o.title || 'Untitled lesson', count: 0, revenue: 0 };
+        grouped[key].count++; grouped[key].revenue += Number(o.amount) || 0;
+      });
+      var leaders = Object.keys(grouped).map(function (k) { return grouped[k]; }).sort(function (a, b) { return b.revenue - a.revenue; }).slice(0, 5);
+      if (!leaders.length) breakdown.appendChild(h('p', { class: 'muted', text: 'No lesson sales to compare in this period yet.' }));
+      else {
+        var topRevenue = Math.max.apply(null, leaders.map(function (x) { return x.revenue; }).concat([1]));
+        leaders.forEach(function (item) {
+          var row = h('div', { class: 'lesson-revenue-row' }, [
+            h('div', { class: 'lesson-revenue-meta' }, [h('strong', { text: item.title }), h('small', { text: item.count + (item.count === 1 ? ' paid order' : ' paid orders') })]),
+            h('div', { class: 'lesson-revenue-value' }, [h('strong', { text: compactMoney(item.revenue) }), h('span', { class: 'lesson-revenue-track' }, [h('i', { })])])
+          ]);
+          var fill = row.querySelector('.lesson-revenue-track i');
+          if (fill) fill.style.width = Math.max(4, item.revenue / topRevenue * 100) + '%';
+          breakdown.appendChild(row);
+        });
+      }
+    }
     var items = [];
-    (d.bookings || []).slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));}).slice(0,3).forEach(function(b){items.push({date:b.createdAt,text:'New booking · '+b.name});});
-    (d.orders || []).slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));}).slice(0,3).forEach(function(o){items.push({date:o.createdAt,text:(o.status==='paid'?'Lesson payment received · ':'Lesson order · ')+o.title});});
-    (d.posts || []).slice(0,2).forEach(function(p){items.push({date:p.createdAt,text:'Published lesson · '+p.title});});
-    items.sort(function(a,b){return String(b.date).localeCompare(String(a.date));}); feed.textContent='';
-    items.slice(0,5).forEach(function(it){feed.appendChild(h('div',{class:'activity-item'},[h('span',{class:'activity-dot'}),h('div',{},[h('strong',{text:it.text}),h('small',{text:fmtDate(it.date)})])]));});
-    if (!items.length) feed.appendChild(h('p',{class:'muted',text:'No recent activity yet. Your new bookings and sales will appear here.'}));
+    (d.bookings || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 3).forEach(function (b) { items.push({ date: b.createdAt, text: 'New booking · ' + b.name }); });
+    (d.orders || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 3).forEach(function (o) { items.push({ date: o.createdAt, text: (o.status === 'paid' ? 'Lesson payment received · ' : 'Lesson order · ') + o.title }); });
+    (d.posts || []).slice(0, 2).forEach(function (p) { items.push({ date: p.createdAt, text: 'Published lesson · ' + p.title }); });
+    items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }); feed.textContent = '';
+    items.slice(0, 5).forEach(function (it) { feed.appendChild(h('div', { class: 'activity-item' }, [h('span', { class: 'activity-dot' }), h('div', {}, [h('strong', { text: it.text }), h('small', { text: fmtDate(it.date) })])])); });
+    if (!items.length) feed.appendChild(h('p', { class: 'muted', text: 'No recent activity yet. Your new bookings and sales will appear here.' }));
   }
+  document.querySelectorAll('[data-range]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      overviewRange = button.getAttribute('data-range') || '6m';
+      document.querySelectorAll('[data-range]').forEach(function (b) { b.classList.toggle('active', b === button); });
+      if (window.__ownerAdminData) renderOverview(window.__ownerAdminData);
+    });
+  });
+  var originalRenderOverview = renderOverview;
   var projectFiles = document.getElementById('oFiles'), preview = document.getElementById('portfolioPreview');
   if (projectFiles && preview) projectFiles.addEventListener('change', function () {
     preview.textContent = '';
