@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   var csrf = '', timer = null;
+  var overviewRange = '6m';
   var loginView = $('#loginView'), dashView = $('#dashView'), dashMsg = $('#dashMsg');
   function call(url, method, body) {
     return api(url, { method: method, body: body, headers: { 'X-CSRF-Token': csrf } }).catch(function (e) {
@@ -117,6 +118,7 @@
   async function load() {
     try {
       var d = await call('/api/admin/data', 'GET');
+      window.__ownerAdminData = d;
       var mailStatus = document.getElementById('mailStatus');
       if (mailStatus) { mailStatus.textContent = d.mail && d.mail.enabled ? 'Configured' : 'Action needed'; mailStatus.style.background = d.mail && d.mail.enabled ? '#e7f5ed' : '#f4eddf'; mailStatus.style.color = d.mail && d.mail.enabled ? '#286746' : '#81622d'; var setup = document.querySelector('.setup-panel'); if (setup) setup.classList.toggle('hidden', !!(d.mail && d.mail.enabled)); }
       renderOverview(d);
@@ -279,32 +281,138 @@
   });
   function renderOverview(d) {
     var chart = document.getElementById('salesChart'), feed = document.getElementById('activityFeed');
+    var summary = document.getElementById('chartSummary'), breakdown = document.getElementById('lessonBreakdown');
     if (!chart || !feed) return;
-    var now = new Date(), months = [];
-    for (var i = 5; i >= 0; i--) { var dt = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ key: dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0'), label: dt.toLocaleDateString(undefined,{month:'short'}), total: 0 }); }
-    (d.orders || []).forEach(function (o) {
-      if (o.status !== 'paid') return;
-      var dt = new Date(o.createdAt), key = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0');
-      var m = months.find(function (x) { return x.key === key; }); if (m) m.total += Number(o.amount) || 0;
+    var now = new Date(), range = overviewRange || '6m', startDate, count, labels = [], bucketStarts = [], bucketEnds = [];
+    if (range === '7d' || range === '30d') {
+      var days = range === '7d' ? 7 : 30;
+      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+      count = range === '7d' ? 7 : 6;
+      var span = range === '7d' ? 1 : 5;
+      for (var di = 0; di < count; di++) {
+        var ds = new Date(startDate); ds.setDate(ds.getDate() + di * span);
+        var de = new Date(ds); de.setDate(de.getDate() + span);
+        if (range === '7d') de.setDate(de.getDate() + 1);
+        bucketStarts.push(ds); bucketEnds.push(de);
+        labels.push(range === '7d' ? ds.toLocaleDateString('en-NG', { weekday: 'short' }) : ds.toLocaleDateString('en-NG', { day: 'numeric', month: 'short' }));
+      }
+    } else {
+      count = range === '12m' ? 12 : 6;
+      startDate = new Date(now.getFullYear(), now.getMonth() - (count - 1), 1);
+      for (var mi = 0; mi < count; mi++) {
+        var ms = new Date(startDate.getFullYear(), startDate.getMonth() + mi, 1);
+        bucketStarts.push(ms); bucketEnds.push(new Date(ms.getFullYear(), ms.getMonth() + 1, 1));
+        labels.push(ms.toLocaleDateString('en-NG', { month: 'short', year: count === 12 ? '2-digit' : undefined }));
+      }
+    }
+    var endDate = range === '7d' || range === '30d' ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) : new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    var paid = (d.orders || []).filter(function (o) {
+      if (o.status !== 'paid') return false;
+      var dt = new Date(o.paidAt || o.createdAt);
+      return !isNaN(dt.getTime()) && dt >= startDate && dt < endDate;
     });
-    var max = Math.max.apply(null, months.map(function (m) { return m.total; }).concat([1]));
+    var totals = bucketStarts.map(function () { return 0; });
+    paid.forEach(function (o) {
+      var dt = new Date(o.paidAt || o.createdAt), idx = -1;
+      for (var i = 0; i < bucketStarts.length; i++) if (dt >= bucketStarts[i] && dt < bucketEnds[i]) { idx = i; break; }
+      if (idx >= 0) totals[idx] += Number(o.amount) || 0;
+    });
+    var totalRevenue = paid.reduce(function (sum, o) { return sum + (Number(o.amount) || 0); }, 0);
+    var compactMoney = function (n) { return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 }); };
+    if (summary) {
+      summary.textContent = '';
+      [
+        { label: 'Revenue in period', value: compactMoney(totalRevenue) },
+        { label: 'Paid orders', value: String(paid.length) },
+        { label: 'Average order', value: compactMoney(paid.length ? totalRevenue / paid.length : 0) }
+      ].forEach(function (item) {
+        summary.appendChild(h('div', { class: 'chart-kpi' }, [h('small', { text: item.label }), h('strong', { text: item.value })]));
+      });
+    }
     chart.textContent = '';
-    var bars = h('div', { class: 'chart-bars' });
-    months.forEach(function (m) {
-      var col = h('div', { class: 'chart-col' }), amount = h('span', { class: 'chart-amount', text: m.total ? naira(m.total) : '—' });
-      var track = h('div', { class: 'chart-track' }), bar = h('div', { class: 'chart-bar' });
-      bar.style.height = Math.max(3, Math.round(m.total / max * 100)) + '%'; track.appendChild(bar);
-      col.appendChild(amount); col.appendChild(track); col.appendChild(h('small', { text: m.label })); bars.appendChild(col);
-    });
-    chart.appendChild(bars);
+    var nonZero = totals.some(function (v) { return v > 0; });
+    if (!nonZero) {
+      chart.appendChild(h('div', { class: 'chart-empty' }, [
+        h('span', { class: 'chart-empty-icon', text: '↗' }),
+        h('strong', { text: 'No paid lesson sales in this period' }),
+        h('p', { class: 'muted', text: 'When a customer completes a lesson payment, your revenue trend will appear here.' })
+      ]));
+    } else {
+      var ns = 'http://www.w3.org/2000/svg', width = 720, height = 250, left = 58, right = 18, top = 18, bottom = 42;
+      var plotW = width - left - right, plotH = height - top - bottom;
+      var maxVal = Math.max.apply(null, totals.concat([1])) * 1.15;
+      var svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Revenue chart for selected period'); svg.classList.add('revenue-svg');
+      function node(tag, attrs, text) {
+        var el = document.createElementNS(ns, tag);
+        Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+        if (text !== undefined) el.textContent = text;
+        return el;
+      }
+      for (var gi = 0; gi <= 4; gi++) {
+        var gy = top + plotH * gi / 4, gv = maxVal * (4 - gi) / 4;
+        svg.appendChild(node('line', { x1: left, y1: gy, x2: width - right, y2: gy, class: 'chart-gridline' }));
+        svg.appendChild(node('text', { x: left - 10, y: gy + 4, 'text-anchor': 'end', class: 'chart-axis-label' }, gv >= 1000000 ? '₦' + (gv / 1000000).toFixed(1) + 'm' : gv >= 1000 ? '₦' + (gv / 1000).toFixed(0) + 'k' : '₦' + Math.round(gv)));
+      }
+      var pts = totals.map(function (v, i) {
+        var x = left + (count === 1 ? plotW / 2 : plotW * i / (count - 1));
+        return { x: x, y: top + plotH - (v / maxVal) * plotH, value: v, label: labels[i] };
+      });
+      var linePath = pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x + ' ' + p.y; }).join(' ');
+      var areaPath = linePath + ' L' + pts[pts.length - 1].x + ' ' + (top + plotH) + ' L' + pts[0].x + ' ' + (top + plotH) + ' Z';
+      svg.appendChild(node('path', { d: areaPath, class: 'chart-area' }));
+      svg.appendChild(node('path', { d: linePath, class: 'chart-line' }));
+      pts.forEach(function (p) {
+        var circle = node('circle', { cx: p.x, cy: p.y, r: 4.5, class: 'chart-point', tabindex: '0' });
+        circle.appendChild(node('title', {}, p.label + ': ' + compactMoney(p.value)));
+        svg.appendChild(circle);
+      });
+      var stride = range === '12m' ? 2 : range === '30d' ? 1 : 1;
+      pts.forEach(function (p, i) {
+        if (range === '30d' && i % stride !== 0) return;
+        svg.appendChild(node('text', { x: p.x, y: height - 12, 'text-anchor': 'middle', class: 'chart-axis-label' }, p.label));
+      });
+      chart.appendChild(svg);
+    }
+    if (breakdown) {
+      breakdown.textContent = '';
+      var grouped = {};
+      paid.forEach(function (o) {
+        var key = o.postId || o.title || 'lesson';
+        if (!grouped[key]) grouped[key] = { title: o.title || 'Untitled lesson', count: 0, revenue: 0 };
+        grouped[key].count++; grouped[key].revenue += Number(o.amount) || 0;
+      });
+      var leaders = Object.keys(grouped).map(function (k) { return grouped[k]; }).sort(function (a, b) { return b.revenue - a.revenue; }).slice(0, 5);
+      if (!leaders.length) breakdown.appendChild(h('p', { class: 'muted', text: 'No lesson sales to compare in this period yet.' }));
+      else {
+        var topRevenue = Math.max.apply(null, leaders.map(function (x) { return x.revenue; }).concat([1]));
+        leaders.forEach(function (item) {
+          var row = h('div', { class: 'lesson-revenue-row' }, [
+            h('div', { class: 'lesson-revenue-meta' }, [h('strong', { text: item.title }), h('small', { text: item.count + (item.count === 1 ? ' paid order' : ' paid orders') })]),
+            h('div', { class: 'lesson-revenue-value' }, [h('strong', { text: compactMoney(item.revenue) }), h('span', { class: 'lesson-revenue-track' }, [h('i', { })])])
+          ]);
+          var fill = row.querySelector('.lesson-revenue-track i');
+          if (fill) fill.style.width = Math.max(4, item.revenue / topRevenue * 100) + '%';
+          breakdown.appendChild(row);
+        });
+      }
+    }
     var items = [];
-    (d.bookings || []).slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));}).slice(0,3).forEach(function(b){items.push({date:b.createdAt,text:'New booking · '+b.name});});
-    (d.orders || []).slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));}).slice(0,3).forEach(function(o){items.push({date:o.createdAt,text:(o.status==='paid'?'Lesson payment received · ':'Lesson order · ')+o.title});});
-    (d.posts || []).slice(0,2).forEach(function(p){items.push({date:p.createdAt,text:'Published lesson · '+p.title});});
-    items.sort(function(a,b){return String(b.date).localeCompare(String(a.date));}); feed.textContent='';
-    items.slice(0,5).forEach(function(it){feed.appendChild(h('div',{class:'activity-item'},[h('span',{class:'activity-dot'}),h('div',{},[h('strong',{text:it.text}),h('small',{text:fmtDate(it.date)})])]));});
-    if (!items.length) feed.appendChild(h('p',{class:'muted',text:'No recent activity yet. Your new bookings and sales will appear here.'}));
+    (d.bookings || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 3).forEach(function (b) { items.push({ date: b.createdAt, text: 'New booking · ' + b.name }); });
+    (d.orders || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 3).forEach(function (o) { items.push({ date: o.createdAt, text: (o.status === 'paid' ? 'Lesson payment received · ' : 'Lesson order · ') + o.title }); });
+    (d.posts || []).slice(0, 2).forEach(function (p) { items.push({ date: p.createdAt, text: 'Published lesson · ' + p.title }); });
+    items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }); feed.textContent = '';
+    items.slice(0, 5).forEach(function (it) { feed.appendChild(h('div', { class: 'activity-item' }, [h('span', { class: 'activity-dot' }), h('div', {}, [h('strong', { text: it.text }), h('small', { text: fmtDate(it.date) })])])); });
+    if (!items.length) feed.appendChild(h('p', { class: 'muted', text: 'No recent activity yet. Your new bookings and sales will appear here.' }));
   }
+  document.querySelectorAll('[data-range]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      overviewRange = button.getAttribute('data-range') || '6m';
+      document.querySelectorAll('[data-range]').forEach(function (b) { b.classList.toggle('active', b === button); });
+      if (window.__ownerAdminData) renderOverview(window.__ownerAdminData);
+    });
+  });
+  var originalRenderOverview = renderOverview;
   var projectFiles = document.getElementById('oFiles'), preview = document.getElementById('portfolioPreview');
   if (projectFiles && preview) projectFiles.addEventListener('change', function () {
     preview.textContent = '';
