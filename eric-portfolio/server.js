@@ -184,7 +184,14 @@ const WHATSAPP = String(process.env.WHATSAPP_NUMBER || '').replace(/\D/g, '');
 const PAYSTACK_KEY = process.env.PAYSTACK_SECRET_KEY || '';
 const PAYSTACK_API = process.env.PAYSTACK_API || 'https://api.paystack.co';
 app.get('/api/config', (req, res) => res.json({ whatsapp: WHATSAPP, paymentsEnabled: !!PAYSTACK_KEY }));
-app.get('/api/images', (req, res) => res.json(db.images));
+function migratePictureSlots() {
+  db.images = db.images || {};
+  if (!db.images['about-main']?.src && db.images['about-extra']?.src) {
+    db.images['about-main'] = { ...db.images['about-extra'], caption: db.images['about-extra'].caption || 'Eric Azibataram · Web Developer · Digital Practitioner · Entrepreneur' };
+    save();
+  }
+}
+app.get('/api/images', (req, res) => { migratePictureSlots(); res.json(db.images); });
 app.get('/api/services', (req, res) => res.json(db.services));
 app.get('/api/portfolio', (req, res) => res.json([...db.portfolio].sort((a, b) => Number(b.featured === true) - Number(a.featured === true) || (Number(a.displayOrder) || 999) - (Number(b.displayOrder) || 999))));
 app.post('/api/testimonials', testimonialLimiter, (req, res) => {
@@ -563,7 +570,7 @@ app.put('/api/admin/upload-file', requireAdmin, rawFile, async (req, res) => {
 });
 
 /* ---------- Pictures (upload or link) ---------- */
-const SLOTS = ['profile', 'home-banner', 'about-extra'];
+const SLOTS = ['profile', 'home-banner', 'about-extra', 'about-main', 'about-gallery-1', 'about-gallery-2', 'about-gallery-3'];
 const LOCAL_SRC = /^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp|gif)$/;
 function sniffImage(b) {
   if (b.length < 12) return null;
@@ -591,12 +598,12 @@ const dropIfUnused = (src) => {
 app.put('/api/admin/images/:slot', requireAdmin, async (req, res) => {
   const slot = req.params.slot;
   if (!SLOTS.includes(slot)) return res.status(404).json({ error: 'Unknown picture spot.' });
-  const src = clean(req.body?.src, 600), alt = clean(req.body?.alt, 150);
+  const src = clean(req.body?.src, 600), alt = clean(req.body?.alt, 150), caption = clean(req.body?.caption, 180);
   const okLocal = LOCAL_SRC.test(src) && !!(await storage.stat('uploads', path.basename(src)));
   const okLink = !okLocal && /^https:\/\//i.test(src) && httpUrl(src);
   if (!okLocal && !okLink) return res.status(400).json({ error: 'Use an uploaded picture or a link starting with https://' });
   const old = db.images[slot]?.src;
-  db.images[slot] = { src: okLocal ? src : httpUrl(src), alt };
+  db.images[slot] = { src: okLocal ? src : httpUrl(src), alt, ...(slot.startsWith('about-') ? { caption } : {}) };
   save(); dropIfUnused(old);
   res.json({ success: true });
 });

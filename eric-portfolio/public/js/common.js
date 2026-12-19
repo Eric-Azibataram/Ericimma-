@@ -46,14 +46,15 @@
     });
   };
 
-  // Pictures chosen in the admin (profile photo, home banner, extra about photo)
+  // Public images are page-specific; optional captions are stored with each image.
   if (location.pathname.indexOf('/admin') !== 0 && document.querySelector('[data-slot]')) {
     api('/api/images').then(function (imgs) {
       document.querySelectorAll('[data-slot]').forEach(function (box) {
         var im = imgs[box.getAttribute('data-slot')];
         if (!im || !im.src) return;
         box.textContent = '';
-        box.appendChild(h('img', { src: im.src, alt: im.alt || '', loading: 'lazy', referrerpolicy: 'no-referrer' }));
+        box.appendChild(h('img', { src: im.src, alt: im.alt || 'Profile photograph', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
+        if (im.caption) box.appendChild(h('figcaption', { class: 'managed-image-caption', text: im.caption }));
         box.classList.remove('hidden');
       });
     }).catch(function () {});
