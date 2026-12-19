@@ -17,9 +17,12 @@
 
 
   var SLOTS = [
-    { id: 'profile', label: 'Profile / bio photo', help: 'Shows at the top of the Home page and on your About page.' },
-    { id: 'home-banner', label: 'Home page banner', help: 'A wide picture under the Home page headline (for example you at work).' },
-    { id: 'about-extra', label: 'Second About photo', help: 'A second picture on the About page, under your profile photo.' }
+    { id: 'profile', label: 'Home page profile photo', help: 'Shown only at the top of the Home page.' },
+    { id: 'home-banner', label: 'Home page banner', help: 'A wide picture under the Home page headline.' },
+    { id: 'about-main', label: 'About page main photo', help: 'Shown only on About, with an editable caption.', caption: true },
+    { id: 'about-gallery-1', label: 'About page gallery · Photo 1', help: 'Optional gallery photo. Add a short caption.', caption: true },
+    { id: 'about-gallery-2', label: 'About page gallery · Photo 2', help: 'Optional gallery photo. Add a short caption.', caption: true },
+    { id: 'about-gallery-3', label: 'About page gallery · Photo 3', help: 'Optional gallery photo. Add a short caption.', caption: true }
   ];
   // Shrink phone photos before upload so pages load fast and data is saved.
   function shrink(file, maxDim) {
@@ -83,6 +86,7 @@
         var cur = imgs[sl.id], file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', 'aria-label': 'Choose ' + sl.label });
         var link = h('input', { type: 'url', placeholder: 'Paste an HTTPS image link instead', maxlength: '600' });
         var alt = h('input', { maxlength: '150', placeholder: 'Describe the picture for accessibility', value: cur && cur.alt ? cur.alt : '' });
+        var caption = sl.caption ? h('input', { maxlength: '180', placeholder: 'Short public caption (optional)', value: cur && cur.caption ? cur.caption : '' }) : null;
         var preview = h('img', { class: 'picture-preview-image', src: cur && cur.src ? cur.src : '', alt: cur && cur.alt ? cur.alt : '' });
         var previewWrap = h('div', { class: 'picture-preview-wrap' }, cur && cur.src ? [preview] : [h('div', { class: 'picture-placeholder' }, [h('span', { text: 'EA' }), h('small', { text: 'No image saved' })])]);
         var status = h('span', { class: 'picture-save-state saved', text: cur && cur.src ? 'Saved' : 'Not set' });
@@ -129,6 +133,7 @@
         });
         link.addEventListener('input', function () { if (link.value.trim()) { file.value = ''; if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; } setPreview(link.value.trim()); } markDirty(); });
         alt.addEventListener('input', function () { if (preview && preview.tagName === 'IMG') preview.alt = alt.value; markDirty(); });
+        if (caption) caption.addEventListener('input', markDirty);
         save.addEventListener('click', async function () {
           save.disabled = true; status.textContent = 'Saving…'; status.className = 'picture-save-state saving';
           try {
@@ -139,7 +144,7 @@
               src = (await uploadBlob(compressed)).src;
             }
             if (!src) throw new Error('Choose an image or paste an HTTPS image link first.');
-            await call('/api/admin/images/' + sl.id, 'PUT', { src: src, alt: alt.value });
+            await call('/api/admin/images/' + sl.id, 'PUT', { src: src, alt: alt.value, caption: caption ? caption.value.trim() : '' });
             dirty = false; delete pictureDirtySlots[sl.id]; pictureUnsaved = Object.keys(pictureDirtySlots).length > 0;
             notice(dashMsg, 'ok', 'Picture saved successfully.');
             if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
@@ -156,7 +161,8 @@
           h('div', { class: 'picture-card-heading' }, [h('div', {}, [h('strong', { text: sl.label }), h('p', { class: 'muted', text: sl.help })]), status]),
           previewWrap, zone,
           h('div', { class: 'picture-link-field' }, [h('label', { text: 'Or use an image link' }), link]),
-          h('div', { class: 'picture-alt-field' }, [h('label', { text: 'Image description' }), alt]),
+          h('div', { class: 'picture-alt-field' }, [h('label', { text: 'Image description (alt text)' }), alt]),
+          caption ? h('div', { class: 'picture-alt-field' }, [h('label', { text: 'Public caption' }), caption]) : h('div', { class: 'hidden' }),
           h('div', { class: 'row-actions picture-actions' }, [save, rm])
         ]);
         wrap.appendChild(card);
