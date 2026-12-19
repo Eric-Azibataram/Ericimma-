@@ -47,9 +47,32 @@
       fr.readAsDataURL(file);
     });
   }
+  function uploadRequest(url, headers, file, label) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest(), wrap = document.getElementById('uploadProgress');
+      var bar = document.getElementById('uploadProgressBar'), value = document.getElementById('uploadProgressValue'), title = document.getElementById('uploadProgressLabel');
+      xhr.open('PUT', url); xhr.withCredentials = true;
+      Object.keys(headers).forEach(function (key) { xhr.setRequestHeader(key, headers[key]); });
+      if (wrap) wrap.classList.remove('hidden');
+      if (title) title.textContent = label || 'Uploading file…';
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable) return;
+        var pct = Math.round(e.loaded / e.total * 100);
+        if (bar) bar.style.width = pct + '%'; if (value) value.textContent = pct + '%';
+      };
+      xhr.onload = function () {
+        var data = {}; try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+        if (xhr.status < 200 || xhr.status >= 300) { if (wrap) wrap.classList.add('hidden'); reject(new Error(data.error || 'Upload failed.')); return; }
+        if (bar) bar.style.width = '100%'; if (value) value.textContent = '100%';
+        if (wrap) setTimeout(function () { wrap.classList.add('hidden'); if (bar) bar.style.width = '0%'; }, 700);
+        resolve(data);
+      };
+      xhr.onerror = function () { if (wrap) wrap.classList.add('hidden'); reject(new Error('Network error while uploading. Please try again.')); };
+      xhr.send(file);
+    });
+  }
   function uploadBlob(blob) {
-    return fetch('/api/admin/upload', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'image/jpeg', 'X-CSRF-Token': csrf }, body: blob })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Upload failed.'); return d; }); });
+    return uploadRequest('/api/admin/upload', { 'Content-Type': 'image/jpeg', 'X-CSRF-Token': csrf }, blob, 'Uploading image…');
   }
   function buildSlots() {
     var wrap = $('#picSlots'); wrap.textContent = '';
@@ -178,8 +201,7 @@
     call('/api/admin/test-email', 'POST').then(function (r) { notice(dashMsg, 'ok', 'Test email sent to ' + r.to + '. Check your inbox (and spam).'); }).catch(fail);
   });
   function uploadFile(f) {
-    return fetch('/api/admin/upload-file', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf, 'X-File-Name': encodeURIComponent(f.name) }, body: f })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Upload failed.'); return d; }); });
+    return uploadRequest('/api/admin/upload-file', { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf, 'X-File-Name': encodeURIComponent(f.name) }, f, 'Uploading masterclass file…');
   }
   $('#postForm').addEventListener('submit', async function (e) {
     e.preventDefault();
