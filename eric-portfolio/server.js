@@ -185,7 +185,7 @@ const PAYSTACK_API = process.env.PAYSTACK_API || 'https://api.paystack.co';
 app.get('/api/config', (req, res) => res.json({ whatsapp: WHATSAPP, paymentsEnabled: !!PAYSTACK_KEY }));
 app.get('/api/images', (req, res) => res.json(db.images));
 app.get('/api/services', (req, res) => res.json(db.services));
-app.get('/api/portfolio', (req, res) => res.json(db.portfolio));
+app.get('/api/portfolio', (req, res) => res.json([...db.portfolio].sort((a, b) => Number(b.featured === true) - Number(a.featured === true) || (Number(a.displayOrder) || 999) - (Number(b.displayOrder) || 999))));
 app.post('/api/testimonials', formLimiter, (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ success: true });
@@ -499,24 +499,46 @@ app.delete('/api/admin/testimonials/:id', requireAdmin, (req, res) => {
   if (db.testimonials.length === n) return res.status(404).json({ error: 'Not found.' });
   save(); res.json({ success: true });
 });
-app.post('/api/admin/portfolio', requireAdmin, async (req, res) => {
-  const title = clean(req.body?.title, 120), description = clean(req.body?.description, 600), category = clean(req.body?.category, 40);
-  const rawLink = clean(req.body?.link, 500), link = rawLink ? httpUrl(rawLink) : '';
-  const rawImage = clean(req.body?.image, 600); let image = '';
-  if (rawImage) {
-    if (LOCAL_SRC.test(rawImage)) {
-      if (!(await storage.stat('uploads', path.basename(rawImage)))) return res.status(400).json({ error: 'The uploaded picture was not found. Please upload it again.' });
-      image = rawImage;
-    } else {
-      const n = normalizeImageLink(rawImage);
-      if (n.error) return res.status(400).json({ error: n.error });
-      image = n.url;
-    }
+async function resolvePortfolioImage(rawImage) {
+  const raw = clean(rawImage, 600);
+  if (!raw) return '';
+  if (LOCAL_SRC.test(raw)) {
+    if (!(await storage.stat('uploads', path.basename(raw)))) throw new Error('The uploaded picture was not found. Please upload it again.');
+    return raw;
   }
-  if (!title && !image) return res.status(400).json({ error: 'Add a title or a picture.' });
-  if (rawLink && !link) return res.status(400).json({ error: 'Link must start with http:// or https://' });
-  db.portfolio.unshift({ id: crypto.randomUUID(), title, description, category, link, image, createdAt: new Date().toISOString() });
-  save(); res.status(201).json({ success: true });
+  const normalized = normalizeImageLink(raw);
+  if (normalized.error) throw new Error(normalized.error);
+  return normalized.url;
+}
+function portfolioFields(body, existing) {
+  const title = clean(body?.title, 120), description = clean(body?.description, 600), category = clean(body?.category, 40);
+  const rawLink = clean(body?.link, 500), link = rawLink ? httpUrl(rawLink) : '';
+  if (!title) throw new Error('Project title is required.');
+  if (rawLink && !link) throw new Error('Project link must start with http:// or https://');
+  const techStack = Array.isArray(body?.techStack) ? body.techStack.slice(0, 8).map((x) => clean(x, 24)).filter(Boolean) : (existing?.techStack || []);
+  const status = body?.status === 'in_progress' ? 'in_progress' : body?.status === 'completed' ? 'completed' : (existing?.status || 'completed');
+  const displayOrder = body?.displayOrder === undefined ? (existing?.displayOrder || 999) : Math.max(1, Math.min(999, Math.round(Number(body.displayOrder) || 999)));
+  return { title, description, category, link, role: clean(body?.role, 100), status, featured: body?.featured === undefined ? !!existing?.featured : !!body.featured, techStack, displayOrder };
+}
+app.post('/api/admin/portfolio', requireAdmin, async (req, res) => {
+  try {
+    const fields = portfolioFields(req.body || {}, null);
+    const image = await resolvePortfolioImage(req.body?.image);
+    db.portfolio.unshift({ id: crypto.randomUUID(), ...fields, image, createdAt: new Date().toISOString() });
+    save(); res.status(201).json({ success: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.patch('/api/admin/portfolio/:id', requireAdmin, async (req, res) => {
+  const item = db.portfolio.find((p) => p.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Project not found.' });
+  try {
+    const fields = portfolioFields(req.body || {}, item);
+    const image = req.body?.image ? await resolvePortfolioImage(req.body.image) : (item.image || '');
+    const oldImage = item.image;
+    Object.assign(item, fields, { image, updatedAt: new Date().toISOString() });
+    save(); if (image && image !== oldImage) dropIfUnused(oldImage);
+    res.json({ success: true, project: item });
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.delete('/api/admin/portfolio/:id', requireAdmin, (req, res) => {
   const gone = db.portfolio.find((x) => x.id === req.params.id);
