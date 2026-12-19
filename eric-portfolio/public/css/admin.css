@@ -160,3 +160,10 @@
 
 .testimonial-submit-form .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .testimonial-submit-form .form-grid .full{grid-column:1/-1}
+
+.portfolio-form-actions{display:flex;justify-content:flex-end;margin:10px 0}
+.portfolio-admin-name{display:flex;align-items:center;gap:10px;min-width:0}
+.portfolio-admin-name>div{display:grid;gap:4px;min-width:0}
+.portfolio-admin-name strong{font-size:.8rem;overflow-wrap:anywhere}
+.portfolio-admin-name small{font-size:.68rem;color:var(--ad-muted)}
+.thumb-placeholder{width:58px;height:46px;display:grid;place-items:center;border:1px solid var(--ad-gold);border-radius:7px;color:#9b7a43;font:700 1rem Georgia,serif}
