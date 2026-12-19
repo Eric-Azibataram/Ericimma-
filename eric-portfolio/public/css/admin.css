@@ -119,3 +119,25 @@
 .picture-link-field label,.picture-alt-field label{display:block}
 .picture-actions{grid-column:1/-1;justify-content:flex-end}
 @media(max-width:760px){.picture-manager-card{grid-template-columns:1fr;padding:13px}.picture-card-heading{grid-column:1}.picture-preview-wrap{height:190px}.picture-link-field,.picture-alt-field,.picture-actions{grid-column:1}}
+
+
+/* Settings workspace */
+.settings-help{font-size:.75rem;line-height:1.5;margin:0 0 12px}
+.weekly-schedule{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.weekly-day-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid var(--ad-line);border-radius:10px;background:var(--ad-surface-2);min-width:0}
+.weekly-day-name{display:flex!important;align-items:center;gap:7px;margin:0!important;font-size:.75rem!important;white-space:nowrap}
+.weekly-day-name input{width:17px!important;height:17px;min-height:17px!important;accent-color:#a8894f}
+.weekly-time-fields{display:flex;align-items:center;gap:5px;min-width:0}
+.weekly-time-fields input{width:94px!important;min-height:36px!important;padding:6px!important;font-size:.72rem!important}
+.weekly-time-fields span{font-size:.66rem;color:var(--ad-muted)}
+.legacy-hours-note{padding:10px 12px;margin:0 0 10px;border-radius:9px;background:var(--ad-gold-soft);color:#775c2e;font-size:.73rem;line-height:1.5}
+.stats-preview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stats-preview-card{padding:12px;border:1px solid var(--ad-line);border-radius:10px;background:var(--ad-surface-2);min-width:0}
+.stats-preview-card strong{display:block;color:var(--ad-ink);font:800 1.05rem Manrope,'DM Sans',sans-serif;overflow-wrap:anywhere}
+.stats-preview-card small{display:block;color:var(--ad-muted);font-size:.68rem;margin-top:4px}
+.subscriber-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.settings-sticky-save{position:fixed;z-index:45;left:calc(248px + 28px);right:28px;bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;background:var(--ad-surface);border:1px solid var(--ad-line);border-radius:12px;box-shadow:0 12px 35px rgba(16,28,48,.17);color:var(--ad-ink);font-size:.78rem}
+.settings-sticky-save.hidden{display:none!important}
+@media(max-width:1100px){.settings-sticky-save{left:240px}}
+@media(max-width:760px){.weekly-schedule{grid-template-columns:1fr}.stats-preview{grid-template-columns:repeat(2,minmax(0,1fr))}.subscriber-actions{width:100%;flex-direction:column;align-items:stretch}.subscriber-actions .btn{align-self:flex-start}.settings-sticky-save{left:12px;right:12px;bottom:12px}.admin-page.dark .legacy-hours-note{background:#342d20;color:#e6ce9d}}
+@media(max-width:390px){.weekly-time-fields input{width:84px!important}}
