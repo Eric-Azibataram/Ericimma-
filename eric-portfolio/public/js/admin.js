@@ -236,12 +236,28 @@
         for (var i = 0; i < 4; i++) { var row = (st.stats || [])[i] || {}; $('#st' + i + 'v').value = row.value || ''; $('#st' + i + 'l').value = row.label || ''; }
         $('#sPhone').value = st.phone || ''; $('#sEmail').value = st.email || ''; $('#sHours').value = st.hours || ''; renderWeeklySchedule(st.hours || ''); updateStatsPreview();
       }
-      var tb = $('#tstBody'); tb.textContent = '';
-      (d.testimonials || []).forEach(function (t) {
-        tb.appendChild(h('tr', {}, [cell(t.name + (t.role ? ' (' + t.role + ')' : '')), cell(t.quote, 'wrap'),
-          h('td', {}, [btn('Delete', 'danger', function () { if (confirm('Delete this testimonial?')) call('/api/admin/testimonials/' + t.id, 'DELETE').then(load).catch(fail); })])]));
+      var tb = $('#tstBody'), pendingTb = $('#tstPendingBody'); tb.textContent = ''; pendingTb.textContent = '';
+      var allTestimonials = d.testimonials || [], pendingTestimonials = allTestimonials.filter(function (t) { return t.status === 'pending'; });
+      var approvedTestimonials = allTestimonials.filter(function (t) { return t.status !== 'pending' && t.status !== 'rejected'; });
+      pendingTestimonials.forEach(function (t) {
+        var actions = h('div', { class: 'row-actions' }, [
+          btn('Approve', '', function () { call('/api/admin/testimonials/' + t.id, 'PATCH', { status: 'approved' }).then(load).catch(fail); }),
+          btn('Edit', 'secondary', function () { editTestimonial(t); }),
+          btn('Reject', 'danger', function () { if (confirm('Reject this submission? It will not appear publicly.')) call('/api/admin/testimonials/' + t.id, 'PATCH', { status: 'rejected' }).then(load).catch(fail); })
+        ]);
+        pendingTb.appendChild(h('tr', {}, [cell(t.name + (t.role ? ' · ' + t.role : '') + (t.project ? ' · ' + t.project : '')), cell(t.quote, 'wrap'), h('td', {}, [actions])]));
       });
-      if (!(d.testimonials || []).length) tb.appendChild(h('tr', {}, [h('td', { colspan: 3, text: 'No testimonials yet.' })]));
+      if (!pendingTestimonials.length) pendingTb.appendChild(h('tr', {}, [h('td', { colspan: 3, text: 'No pending submissions.' })]));
+      approvedTestimonials.forEach(function (t) {
+        var featured = h('input', { type: 'checkbox' }); featured.checked = t.featured !== false;
+        featured.addEventListener('change', function () { call('/api/admin/testimonials/' + t.id, 'PATCH', { featured: featured.checked }).then(load).catch(fail); });
+        var actions = h('div', { class: 'row-actions' }, [
+          btn('Edit', 'secondary', function () { editTestimonial(t); }),
+          btn('Delete', 'danger', function () { if (confirm('Delete this testimonial?')) call('/api/admin/testimonials/' + t.id, 'DELETE').then(load).catch(fail); })
+        ]);
+        tb.appendChild(h('tr', {}, [cell(t.name + (t.role ? ' · ' + t.role : '') + (t.project ? ' · ' + t.project : '')), cell(t.quote + (t.rating ? '  ★'.repeat(Number(t.rating)) : ''), 'wrap'), h('td', {}, [featured]), h('td', {}, [actions])]));
+      });
+      if (!approvedTestimonials.length) tb.appendChild(h('tr', {}, [h('td', { colspan: 4, text: 'No approved testimonials yet.' })]));
 
       var sv = $('#svcBody'); sv.textContent = '';
       d.services.forEach(function (x) {
@@ -395,10 +411,24 @@
       .then(function () { settingsDirty = false; scheduleDirty = false; $('#settingsStickySave').classList.add('hidden'); notice(dashMsg, 'ok', 'Settings saved successfully.'); })
       .catch(fail);
   });
+  function editTestimonial(t) {
+    openSection('testimonials');
+    $('#tEditId').value = t.id; $('#tQuote').value = t.quote || ''; $('#tName').value = t.name || '';
+    $('#tRole').value = t.role || ''; $('#tProject').value = t.project || ''; $('#tRating').value = String(t.rating || 5);
+    $('#tFeatured').checked = t.featured !== false;
+    $('#tstSubmitBtn').textContent = 'Save testimonial'; $('#tstCancelEdit').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+  function resetTestimonialForm() {
+    $('#tstForm').reset(); $('#tEditId').value = ''; $('#tRating').value = '5'; $('#tFeatured').checked = true;
+    $('#tstSubmitBtn').textContent = 'Add testimonial'; $('#tstCancelEdit').classList.add('hidden');
+  }
+  $('#tstCancelEdit').addEventListener('click', resetTestimonialForm);
   $('#tstForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    call('/api/admin/testimonials', 'POST', { quote: $('#tQuote').value, name: $('#tName').value, role: $('#tRole').value })
-      .then(function () { $('#tstForm').reset(); notice(dashMsg, 'ok', 'Testimonial added.'); load(); }).catch(fail);
+    var id = $('#tEditId').value, payload = { quote: $('#tQuote').value, name: $('#tName').value, role: $('#tRole').value, project: $('#tProject').value, rating: $('#tRating').value, featured: $('#tFeatured').checked };
+    call(id ? '/api/admin/testimonials/' + id : '/api/admin/testimonials', id ? 'PATCH' : 'POST', payload)
+      .then(function () { resetTestimonialForm(); notice(dashMsg, 'ok', id ? 'Testimonial updated.' : 'Testimonial added.'); load(); }).catch(fail);
   });
   $('#svcForm').addEventListener('submit', function (e) {
     e.preventDefault();
