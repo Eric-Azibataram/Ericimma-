@@ -26,15 +26,18 @@
     }
     var body = [];
     if (p.category) body.push(h('span', { class: 'pf-category', text: p.category }));
+    body.push(h('span', { class: 'project-status ' + (p.status === 'in_progress' ? 'in-progress' : 'completed'), text: p.status === 'in_progress' ? 'In Progress' : 'Completed' }));
+    if (p.featured) body.push(h('span', { class: 'pf-featured-label', text: 'Featured project' }));
     if (p.title) body.push(h('h3', { class: 'pf-title', text: p.title }));
     if (p.description) body.push(h('p', { class: 'pf-description', text: p.description }));
+    if (p.techStack && p.techStack.length) body.push(h('div', { class: 'featured-tech-tags' }, p.techStack.map(function (tag) { return h('span', { text: tag }); })));
     if (p.link) body.push(h('a', { class: 'pf-link', href: p.link, target: '_blank', rel: 'noopener noreferrer', text: 'View project' }));
     if (body.length) kids.push(h('div', { class: 'pf-body' }, body));
     return h('article', { class: 'card pf-card' }, kids);
   }
   function render() {
     box.textContent = '';
-    var items = all.filter(function (p) { return current === 'All' || p.category === current; });
+    var items = all.filter(function (p) { return current === 'All' || p.category === current; }).sort(function (a,b) { return Number(b.featured === true) - Number(a.featured === true) || (Number(a.displayOrder) || 999) - (Number(b.displayOrder) || 999); });
     items.forEach(function (p) { box.appendChild(card(p)); });
     if (!items.length) box.appendChild(h('p', { class: 'muted', text: 'Projects are being added. Check back soon!' }));
   }
