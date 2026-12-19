@@ -452,7 +452,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const phone = clean(b.phone, 25), email = clean(b.email, 254).toLowerCase(), hours = clean(b.hours, 300);
   if (phone && !/^\+?[\d\s\-()]{7,25}$/.test(phone)) return res.status(400).json({ error: 'Please enter a valid phone number, or leave it empty.' });
   if (email && !EMAIL_RE.test(email)) return res.status(400).json({ error: 'Please enter a valid email address, or leave it empty.' });
-  if (hours.split('\n').length > 6) return res.status(400).json({ error: 'Availability can have at most 6 lines.' });
+  if (hours.split('\n').length > 7) return res.status(400).json({ error: 'Availability can have at most 7 days.' });
   db.settings = { stats, hours, phone, email }; save(); res.json({ success: true });
 });
 app.post('/api/admin/testimonials', requireAdmin, (req, res) => {
