@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var csrf = '', timer = null;
-  var overviewRange = '6m';
+  var overviewRange = '6m', settingsDirty = false, scheduleDirty = false;
   var loginView = $('#loginView'), dashView = $('#dashView'), dashMsg = $('#dashMsg');
   function call(url, method, body) {
     return api(url, { method: method, body: body, headers: { 'X-CSRF-Token': csrf } }).catch(function (e) {
@@ -190,6 +190,7 @@
       $('#sBook').textContent = d.bookings.length;
       $('#sNew').textContent = d.bookings.filter(function (b) { return b.status === 'new'; }).length;
       $('#sSub').textContent = d.subscribers.length; $('#sPost').textContent = d.posts.length;
+      var subscriberCount = document.getElementById('subscriberCount'); if (subscriberCount) subscriberCount.textContent = d.subscribers.length.toLocaleString('en-NG');
 
       var bb = $('#bookBody'); bb.textContent = '';
       d.bookings.slice().reverse().forEach(function (b) {
@@ -233,7 +234,7 @@
       if (!settingsFilled && d.settings) {
         settingsFilled = true; var st = d.settings;
         for (var i = 0; i < 4; i++) { var row = (st.stats || [])[i] || {}; $('#st' + i + 'v').value = row.value || ''; $('#st' + i + 'l').value = row.label || ''; }
-        $('#sPhone').value = st.phone || ''; $('#sEmail').value = st.email || ''; $('#sHours').value = st.hours || '';
+        $('#sPhone').value = st.phone || ''; $('#sEmail').value = st.email || ''; $('#sHours').value = st.hours || ''; renderWeeklySchedule(st.hours || ''); updateStatsPreview();
       }
       var tb = $('#tstBody'); tb.textContent = '';
       (d.testimonials || []).forEach(function (t) {
@@ -328,11 +329,71 @@
     } catch (err) { fail(err); }
     submit.disabled = false;
   });
+  var WEEK_DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  function renderWeeklySchedule(raw) {
+    var host = document.getElementById('weeklySchedule'), note = document.getElementById('legacyHoursNote');
+    if (!host) return;
+    var parsed = {}, legacy = [];
+    String(raw || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (line) {
+      var m = /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*:\s*(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/i.exec(line);
+      if (m) parsed[m[1].toLowerCase()] = { from: m[2], to: m[3] }; else legacy.push(line);
+    });
+    if (note) { note.textContent = legacy.length ? 'Existing availability note: ' + legacy.join(' · ') + '. Editing the weekly schedule will replace this note.' : ''; note.classList.toggle('hidden', !legacy.length); }
+    host.textContent = '';
+    WEEK_DAYS.forEach(function (day) {
+      var value = parsed[day.toLowerCase()] || {}, toggle = h('input', { type: 'checkbox', class: 'day-toggle' });
+      toggle.checked = !!value.from;
+      var from = h('input', { type: 'time', value: value.from || '09:00', disabled: !toggle.checked, 'aria-label': day + ' start time' });
+      var to = h('input', { type: 'time', value: value.to || '17:00', disabled: !toggle.checked, 'aria-label': day + ' end time' });
+      var row = h('div', { class: 'weekly-day-row' }, [
+        h('label', { class: 'weekly-day-name' }, [toggle, h('span', { text: day })]),
+        h('div', { class: 'weekly-time-fields' }, [from, h('span', { text: 'to' }), to])
+      ]);
+      toggle.addEventListener('change', function () { from.disabled = !toggle.checked; to.disabled = !toggle.checked; markSettingsDirty(true); });
+      [from,to].forEach(function (input) { input.addEventListener('change', function () { markSettingsDirty(true); }); });
+      host.appendChild(row);
+    });
+    scheduleDirty = false;
+  }
+  function serializeWeeklySchedule() {
+    var lines = [];
+    document.querySelectorAll('.weekly-day-row').forEach(function (row, i) {
+      var toggle = row.querySelector('.day-toggle'), times = row.querySelectorAll('input[type=time]');
+      if (toggle && toggle.checked && times.length === 2) {
+        if (times[0].value >= times[1].value) throw new Error(WEEK_DAYS[i] + ': end time must be later than start time.');
+        lines.push(WEEK_DAYS[i] + ': ' + times[0].value + ' - ' + times[1].value);
+      }
+    });
+    $('#sHours').value = lines.join('\n');
+  }
+  function updateStatsPreview() {
+    var host = document.getElementById('statsPreview'); if (!host) return;
+    host.textContent = '';
+    var any = false;
+    for (var i = 0; i < 4; i++) {
+      var value = $('#st' + i + 'v').value.trim(), label = $('#st' + i + 'l').value.trim();
+      if (!value || !label) continue;
+      any = true; host.appendChild(h('div', { class: 'stats-preview-card' }, [h('strong', { text: value }), h('small', { text: label })]));
+    }
+    if (!any) host.appendChild(h('p', { class: 'muted', text: 'Homepage statistics preview will appear here when you add real figures.' }));
+  }
+  function markSettingsDirty(schedule) {
+    settingsDirty = true; if (schedule) scheduleDirty = true;
+    var bar = document.getElementById('settingsStickySave'); if (bar) bar.classList.remove('hidden');
+  }
+  document.querySelectorAll('#setForm input, #setForm textarea, #setForm select').forEach(function (input) {
+    input.addEventListener('input', function () { markSettingsDirty(false); if (/^st[0-3][vl]$/.test(input.id)) updateStatsPreview(); });
+    input.addEventListener('change', function () { markSettingsDirty(false); if (/^st[0-3][vl]$/.test(input.id)) updateStatsPreview(); });
+  });
+  var stickySettingsButton = document.getElementById('settingsStickyButton');
+  if (stickySettingsButton) stickySettingsButton.addEventListener('click', function () { $('#setForm').requestSubmit(); });
   $('#setForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var stats = []; for (var i = 0; i < 4; i++) stats.push({ value: $('#st' + i + 'v').value, label: $('#st' + i + 'l').value });
+    try { if (scheduleDirty) serializeWeeklySchedule(); } catch (err) { fail(err); return; }
     call('/api/admin/settings', 'PUT', { stats: stats, phone: $('#sPhone').value, email: $('#sEmail').value, hours: $('#sHours').value })
-      .then(function () { notice(dashMsg, 'ok', 'Saved. Refresh your home page to see it.'); }).catch(fail);
+      .then(function () { settingsDirty = false; scheduleDirty = false; $('#settingsStickySave').classList.add('hidden'); notice(dashMsg, 'ok', 'Settings saved successfully.'); })
+      .catch(fail);
   });
   $('#tstForm').addEventListener('submit', function (e) {
     e.preventDefault();
