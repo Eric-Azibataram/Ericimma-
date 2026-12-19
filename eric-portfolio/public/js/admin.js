@@ -98,7 +98,7 @@
       if (mailStatus) { mailStatus.textContent = d.mail && d.mail.enabled ? 'Configured' : 'Action needed'; mailStatus.style.background = d.mail && d.mail.enabled ? '#e7f5ed' : '#f4eddf'; mailStatus.style.color = d.mail && d.mail.enabled ? '#286746' : '#81622d'; }
       renderOverview(d);
       if (d.storageWarning && !storeWarned) { storeWarned = true; notice(dashMsg, 'err', 'WARNING: your bookings and lessons are saved in temporary files and will be erased when the site restarts. Connect Supabase (see the README) or attach a Render disk.'); }
-      if (d.mail && !d.mail.enabled && !mailWarned && !storeWarned) { mailWarned = true; notice(dashMsg, 'err', 'Booking alerts are OFF. Add FORMSPREE_URL in your hosting settings to get an email for every booking.'); }
+      if (d.mail && d.mail.enabled) mailWarned = false;
       $('#sBook').textContent = d.bookings.length;
       $('#sNew').textContent = d.bookings.filter(function (b) { return b.status === 'new'; }).length;
       $('#sSub').textContent = d.subscribers.length; $('#sPost').textContent = d.posts.length;
