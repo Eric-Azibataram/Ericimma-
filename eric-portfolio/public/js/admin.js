@@ -269,10 +269,16 @@
             btn('Delete', 'danger', function () { if (confirm('Delete this service?')) call('/api/admin/services/' + x.id, 'DELETE').then(load).catch(fail); })])])]));
       });
       var po = $('#porBody'); po.textContent = '';
-      d.portfolio.forEach(function (x) {
-        var first = h('td', {}, x.image ? [h('img', { class: 'thumb', src: x.image, alt: '', referrerpolicy: 'no-referrer' }), h('span', { text: x.title || '(picture)' })] : [h('span', { text: x.title })]);
-        po.appendChild(h('tr', {}, [first, cell(x.category || ''),
-          h('td', {}, [btn('Delete', 'danger', function () { if (confirm('Delete this project?')) call('/api/admin/portfolio/' + x.id, 'DELETE').then(load).catch(fail); })])]));
+      d.portfolio.slice().sort(function (a,b) { return Number(b.featured === true) - Number(a.featured === true) || (Number(a.displayOrder) || 999) - (Number(b.displayOrder) || 999); }).forEach(function (x) {
+        var projectName = h('div', { class: 'portfolio-admin-name' }, [
+          x.image ? h('img', { class: 'thumb', src: x.image, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'thumb-placeholder', text: 'EA' }),
+          h('div', {}, [h('strong', { text: x.title || '(untitled project)' }), h('small', { text: (x.status === 'in_progress' ? 'In Progress' : 'Completed') + (x.featured ? ' · Featured' : '') })])
+        ]);
+        po.appendChild(h('tr', {}, [h('td', {}, [projectName]), cell(x.category || ''),
+          h('td', {}, [h('div', { class: 'row-actions' }, [
+            btn('Edit', 'secondary', function () { editProject(x); }),
+            btn('Delete', 'danger', function () { if (confirm('Delete this project?')) call('/api/admin/portfolio/' + x.id, 'DELETE').then(load).catch(fail); })
+          ])])]));
       });
       if (!d.portfolio.length) po.appendChild(h('tr', {}, [h('td', { colspan: 3, text: 'No projects yet. Add your best work above.' })]));
 
@@ -436,24 +442,64 @@
     call('/api/admin/services', 'POST', { name: $('#sName').value, description: $('#sDesc').value, price: $('#sPrice').value, unit: $('#sUnit').value })
       .then(function () { $('#svcForm').reset(); notice(dashMsg, 'ok', 'Service added.'); load(); }).catch(fail);
   });
+  function projectPayload(image) {
+    return {
+      title: $('#oTitle').value, category: $('#oCat').value, description: $('#oDesc').value,
+      link: $('#oLink').value, role: $('#oRole').value, status: $('#oStatus').value,
+      featured: $('#oFeatured').checked, techStack: $('#oTechStack').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean),
+      displayOrder: $('#oOrder').value, image: image || ''
+    };
+  }
+  function editProject(project) {
+    openSection('portfolio');
+    $('#oEditId').value = project.id; $('#oTitle').value = project.title || ''; $('#oCat').value = project.category || '';
+    $('#oDesc').value = project.description || ''; $('#oLink').value = project.link || ''; $('#oRole').value = project.role || '';
+    $('#oStatus').value = project.status || 'completed'; $('#oFeatured').checked = !!project.featured;
+    $('#oTechStack').value = (project.techStack || []).join(', '); $('#oOrder').value = String(project.displayOrder || 10);
+    $('#porSubmitBtn').textContent = 'Save project changes'; $('#porCancelEdit').classList.remove('hidden');
+    $('#portfolioPreview').textContent = project.image ? 'Current thumbnail is saved. Select a new image to replace it.' : 'No thumbnail saved yet.';
+    window.scrollTo(0, 0);
+  }
+  function resetProjectForm() {
+    $('#porForm').reset(); $('#oEditId').value = ''; $('#oStatus').value = 'completed'; $('#oOrder').value = '10';
+    $('#porSubmitBtn').textContent = 'Add project'; $('#porCancelEdit').classList.add('hidden'); $('#portfolioPreview').textContent = '';
+  }
+  $('#porCancelEdit').addEventListener('click', resetProjectForm);
+  $('#prefillShopa').addEventListener('click', function () {
+    resetProjectForm();
+    $('#oTitle').value = 'Shopa'; $('#oCat').value = 'E-commerce / Marketplace';
+    $('#oDesc').value = 'A mobile-first marketplace platform being developed to help Nigerian small businesses present their products online and connect with customers.';
+    $('#oLink').value = 'https://shopa-2.onrender.com'; $('#oRole').value = 'Founder and Product Developer';
+    $('#oStatus').value = 'in_progress'; $('#oFeatured').checked = true; $('#oTechStack').value = 'Supabase, Render'; $('#oOrder').value = '1';
+    notice(dashMsg, 'ok', 'Shopa details are ready. Add its thumbnail, confirm the live link, then save the project.');
+    $('#oTitle').focus();
+  });
   $('#porForm').addEventListener('submit', async function (e) {
     e.preventDefault();
-    var btn = $('#porForm').querySelector('button[type=submit]'); btn.disabled = true;
+    var submit = $('#porSubmitBtn'); submit.disabled = true;
     try {
-      var files = [].slice.call($('#oFiles').files), title = $('#oTitle').value;
-      var base = { category: $('#oCat').value, description: $('#oDesc').value, link: $('#oLink').value };
+      var editId = $('#oEditId').value, files = [].slice.call($('#oFiles').files), title = $('#oTitle').value;
+      if (editId && files.length > 1) throw new Error('Choose one replacement thumbnail when editing a project.');
+      var image = $('#oImgLink').value.trim();
       if (files.length) {
-        for (var i = 0; i < files.length; i++) {
-          notice(dashMsg, 'ok', 'Uploading picture ' + (i + 1) + ' of ' + files.length + '...');
-          var up = await uploadBlob(await shrink(files[i], 2000));
-          await call('/api/admin/portfolio', 'POST', Object.assign({}, base, { title: files.length === 1 ? title : (title ? title + ' ' + (i + 1) : ''), image: up.src }));
+        if (editId) {
+          var replacement = await uploadBlob(await shrink(files[0], 2000)); image = replacement.src;
+        } else {
+          for (var i = 0; i < files.length; i++) {
+            var up = await uploadBlob(await shrink(files[i], 2000));
+            var payload = projectPayload(up.src);
+            if (files.length > 1 && title) payload.title = title + ' ' + (i + 1);
+            await call('/api/admin/portfolio', 'POST', payload);
+          }
         }
-      } else {
-        await call('/api/admin/portfolio', 'POST', Object.assign({}, base, { title: title, image: $('#oImgLink').value.trim() }));
       }
-      $('#porForm').reset(); notice(dashMsg, 'ok', 'Added to your portfolio.'); load();
+      if (!files.length || editId) {
+        var payloadSingle = projectPayload(image);
+        await call(editId ? '/api/admin/portfolio/' + editId : '/api/admin/portfolio', editId ? 'PATCH' : 'POST', payloadSingle);
+      }
+      resetProjectForm(); notice(dashMsg, 'ok', editId ? 'Project updated.' : 'Project added.'); load();
     } catch (err) { fail(err); }
-    btn.disabled = false;
+    submit.disabled = false;
   });
 
   function openSection(name) {
