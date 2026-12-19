@@ -362,15 +362,15 @@ app.post('/api/admin/test-email', requireAdmin, async (req, res) => {
 app.post('/api/admin/logout', requireAdmin, (req, res) => { sessions.destroy(req, res); res.json({ success: true }); });
 
 function sanitizeRichText(value, max) {
-  let html = clean(value, max).replace(/<!--[\\s\\S]*?-->/g, '');
-  html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, '');
-  html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)\\b[^>]*\\/?\\s*>/gi, '');
+  let html = clean(value, max).replace(/<!--[\s\S]*?-->/g, '');
+  html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)\b[^>]*\/?\s*>/gi, '');
   const allowed = new Set(['p','br','strong','b','em','i','u','h2','h3','h4','ul','ol','li','blockquote','a']);
-  return html.replace(/<\\/?([a-z][a-z0-9]*)(?:\\s[^<>]*?)?\\s*\\/?\\s*>/gi, (tag, rawName) => {
+  return html.replace(/<\/?([a-z][a-z0-9]*)(?:\s[^<>]*?)?\s*\/?\s*>/gi, (tag, rawName) => {
     const name = rawName.toLowerCase(); if (!allowed.has(name)) return '';
     if (tag.startsWith('</')) return name === 'br' ? '' : '</' + name + '>';
     if (name === 'br') return '<br>';
-    if (name === 'a') { const match = tag.match(/\\bhref\\s*=\\s*(["'])(.*?)\\1/i); let href = ''; if (match) { try { const u = new URL(match[2], 'https://example.invalid'); if (['https:','http:','mailto:'].includes(u.protocol)) href = match[2]; } catch {} } return href ? '<a href="' + href.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" rel="noopener noreferrer">' : '<a>'; }
+    if (name === 'a') { const match = tag.match(/\bhref\s*=\s*(["'])(.*?)\1/i); let href = ''; if (match) { try { const u = new URL(match[2], 'https://example.invalid'); if (['https:','http:','mailto:'].includes(u.protocol)) href = match[2]; } catch {} } return href ? '<a href="' + href.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" rel="noopener noreferrer">' : '<a>'; }
     return '<' + name + '>';
   });
 }
