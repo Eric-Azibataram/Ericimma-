@@ -100,6 +100,7 @@ app.use('/api', (req, res, next) => {
 /* ---------- Rate limiters ---------- */
 const apiLimiter = rateLimit({ name: 'api', windowMs: 60_000, max: 120 });
 const formLimiter = rateLimit({ name: 'form', windowMs: 10 * 60_000, max: 8, message: 'Too many submissions. Please wait a few minutes and try again.' });
+const testimonialLimiter = rateLimit({ name: 'testimonial', windowMs: 10 * 60_000, max: 5, message: 'Too many feedback submissions. Please wait a few minutes and try again.' });
 const loginLimiter = rateLimit({ name: 'login', windowMs: 15 * 60_000, max: 5, message: 'Too many login attempts. Try again in 15 minutes.' });
 app.use('/api', apiLimiter);
 
@@ -186,7 +187,7 @@ app.get('/api/config', (req, res) => res.json({ whatsapp: WHATSAPP, paymentsEnab
 app.get('/api/images', (req, res) => res.json(db.images));
 app.get('/api/services', (req, res) => res.json(db.services));
 app.get('/api/portfolio', (req, res) => res.json([...db.portfolio].sort((a, b) => Number(b.featured === true) - Number(a.featured === true) || (Number(a.displayOrder) || 999) - (Number(b.displayOrder) || 999))));
-app.post('/api/testimonials', formLimiter, (req, res) => {
+app.post('/api/testimonials', testimonialLimiter, (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ success: true });
   if (b.consent !== true) return res.status(400).json({ error: 'Please confirm that this feedback is genuine and may be published after review.' });
