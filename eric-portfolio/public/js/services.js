@@ -9,9 +9,9 @@
     list.forEach(function (s) {
       box.appendChild(h('div', { class: 'card' }, [
         h('h3', { text: s.name }),
-        h('p', { class: 'price', text: s.price > 0 ? 'From ' + naira(s.price) + (s.unit ? ' ' + s.unit : '') : 'Get a quote' }),
+        h('p', { class: 'service-engagement', text: 'Scope tailored to your goals' }),
         h('p', { text: s.description || '' }),
-        h('p', { class: 'mt12' }, [h('a', { class: 'btn sm', href: '/booking?service=' + encodeURIComponent(s.name), text: 'Book this' })])
+        h('p', { class: 'mt12' }, [h('a', { class: 'btn sm', href: '/booking?service=' + encodeURIComponent(s.name), text: 'Discuss this service' })])
       ]));
     });
     if (!list.length) box.appendChild(h('p', { class: 'muted', text: 'Services coming soon.' }));
