@@ -1,7 +1,7 @@
 'use strict';
 // Security rules for what a page may load.
 // Admin and API responses stay fully strict. Public content pages also allow Google's ad domains so AdSense can run.
-const STRICT = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+const STRICT = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 const GOOGLE_ADS = [
   'https://*.googlesyndication.com', 'https://*.google.com', 'https://*.googleadservices.com',
