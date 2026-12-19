@@ -296,10 +296,10 @@ app.get('/api/lessons/:id', (req, res) => {
   const post = db.posts.find((p) => p.id === req.params.id);
   if (!post) return res.status(404).json({ error: 'Lesson not found.' });
   const price = post.price || 0;
-  const base = { id: post.id, title: post.title, createdAt: post.createdAt, price, preview: post.content, file: post.file ? { name: post.file.name, size: post.file.size } : null };
+  const base = { id: post.id, title: post.title, createdAt: post.createdAt, price, preview: sanitizeRichText(post.content, 8000), file: post.file ? { name: post.file.name, size: post.file.size } : null };
   const unlocked = price === 0 || db.orders.some((o) => o.postId === post.id && o.status === 'paid' && sameToken(o.token, req.query.token));
   if (!unlocked) return res.status(402).json({ ...base, locked: true });
-  res.json({ ...base, locked: false, body: post.premium ? post.content + '\n\n' + post.premium : post.content });
+  res.json({ ...base, locked: false, body: sanitizeRichText(post.premium ? post.content + '<p></p>' + post.premium : post.content, 48000) });
 });
 
 
@@ -361,15 +361,28 @@ app.post('/api/admin/test-email', requireAdmin, async (req, res) => {
 });
 app.post('/api/admin/logout', requireAdmin, (req, res) => { sessions.destroy(req, res); res.json({ success: true }); });
 
+function sanitizeRichText(value, max) {
+  let html = clean(value, max).replace(/<!--[\s\S]*?-->/g, '');
+  html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)\b[^>]*\/?\s*>/gi, '');
+  const allowed = new Set(['p','div','br','strong','b','em','i','u','h2','h3','h4','ul','ol','li','blockquote','a']);
+  return html.replace(/<\/?([a-z][a-z0-9]*)(?:\s[^<>]*?)?\s*\/?\s*>/gi, (tag, rawName) => {
+    const name = rawName.toLowerCase(); if (!allowed.has(name)) return '';
+    if (tag.startsWith('</')) return name === 'br' ? '' : '</' + name + '>';
+    if (name === 'br') return '<br>';
+    if (name === 'a') { const match = tag.match(/\bhref\s*=\s*(["'])(.*?)\1/i); let href = ''; if (match) { try { const u = new URL(match[2], 'https://example.invalid'); if (['https:','http:','mailto:'].includes(u.protocol)) href = match[2]; } catch {} } return href ? '<a href="' + href.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" rel="noopener noreferrer">' : '<a>'; }
+    return '<' + name + '>';
+  });
+}
 const httpUrl = (v) => { try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
 /* ---------- Admin API (all behind login + CSRF) ---------- */
 app.get('/api/admin/data', requireAdmin, (req, res) => {
-  res.json({ posts: db.posts, bookings: db.bookings, subscribers: db.subscribers, services: db.services, portfolio: db.portfolio, orders: db.orders, settings: db.settings, testimonials: db.testimonials, mail: { enabled: mailer.enabled || formspree.enabled, to: mailer.owner || 'your Formspree inbox' }, storageWarning: !remote && PROD && !process.env.DATA_DIR });
+  res.json({ posts: db.posts.map((p) => ({ ...p, content: sanitizeRichText(p.content, 8000), premium: sanitizeRichText(p.premium, 40000) })), bookings: db.bookings, subscribers: db.subscribers, services: db.services, portfolio: db.portfolio, orders: db.orders, settings: db.settings, testimonials: db.testimonials, mail: { enabled: mailer.enabled || formspree.enabled, to: mailer.owner || 'your Formspree inbox' }, storageWarning: !remote && PROD && !process.env.DATA_DIR });
 });
 
 app.post('/api/admin/posts', requireAdmin, async (req, res) => {
-  const title = clean(req.body?.title, 150), content = clean(req.body?.content, 8000);
-  const premium = clean(req.body?.premium, 40000);
+  const title = clean(req.body?.title, 150), content = sanitizeRichText(req.body?.content, 8000);
+  const premium = sanitizeRichText(req.body?.premium, 40000);
   const price = Math.round(Number(req.body?.price) || 0);
   if (!title || !content) return res.status(400).json({ error: 'Title and content are required.' });
   if (price < 0 || price > 10_000_000) return res.status(400).json({ error: 'Price must be between 0 and 10,000,000.' });
@@ -389,8 +402,8 @@ app.post('/api/admin/posts', requireAdmin, async (req, res) => {
 app.patch('/api/admin/posts/:id', requireAdmin, async (req, res) => {
   const post = db.posts.find((p) => p.id === req.params.id);
   if (!post) return res.status(404).json({ error: 'Lesson not found.' });
-  const title = clean(req.body?.title, 150), content = clean(req.body?.content, 8000);
-  const premium = clean(req.body?.premium, 40000);
+  const title = clean(req.body?.title, 150), content = sanitizeRichText(req.body?.content, 8000);
+  const premium = sanitizeRichText(req.body?.premium, 40000);
   const price = Math.round(Number(req.body?.price) || 0);
   if (!title || !content) return res.status(400).json({ error: 'Title and content are required.' });
   if (price < 0 || price > 10_000_000) return res.status(400).json({ error: 'Price must be between 0 and 10,000,000.' });
