@@ -83,7 +83,7 @@
       var tb = document.getElementById('testimonials'); tb.textContent = '';
       site.testimonials.forEach(function (t, i) {
         var who = h('div', { class: 'who', text: t.name }, t.role ? [h('small', { text: t.role })] : []);
-        var c = h('div', { class: 'card quote float reveal' }, [h('p', { class: 'q', text: '\u201C' + t.quote + '\u201D' }), who]);
+        var extras = []; if (t.rating) extras.push(h('div', { class: 'testimonial-stars', text: '★'.repeat(Math.max(1, Math.min(5, Number(t.rating))) ) })); if (t.project) extras.push(h('small', { class: 'testimonial-project', text: t.project })); var avatar = h('span', { class: 'testimonial-avatar', text: String(t.name || '?').trim().charAt(0).toUpperCase() }); var c = h('div', { class: 'card quote float reveal' }, extras.concat([h('p', { class: 'q', text: '\u201C' + t.quote + '\u201D' }), h('div', { class: 'testimonial-person' }, [avatar, who])]));
         c.style.setProperty('--i', i); tb.appendChild(c);
       });
       document.getElementById('testiBlock').classList.remove('hidden'); watchReveal();
@@ -108,4 +108,25 @@
     });
     watchReveal();
   }).catch(function () { res.textContent = 'Could not load lessons. Please refresh.'; });
+
+  var publicTestimonialForm = document.getElementById('publicTestimonialForm');
+  if (publicTestimonialForm) publicTestimonialForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var submit = publicTestimonialForm.querySelector('button[type=submit]'), message = document.getElementById('publicTestimonialMessage');
+    submit.disabled = true;
+    try {
+      var response = await api('/api/testimonials', { method: 'POST', body: {
+        name: document.getElementById('publicTestimonialName').value,
+        role: document.getElementById('publicTestimonialRole').value,
+        project: document.getElementById('publicTestimonialProject').value,
+        quote: document.getElementById('publicTestimonialQuote').value,
+        rating: document.getElementById('publicTestimonialRating').value,
+        consent: document.getElementById('publicTestimonialConsent').checked,
+        website: document.getElementById('publicTestimonialWebsite').value
+      }});
+      publicTestimonialForm.reset();
+      notice(message, 'ok', response.message || 'Thank you. Your feedback is awaiting review.');
+    } catch (err) { notice(message, 'err', err.message); }
+    submit.disabled = false;
+  });
 })();
