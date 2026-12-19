@@ -4,6 +4,7 @@
   if (!box) return;
   try {
     var posts = await api('/api/posts' + (box.dataset.limit ? '?limit=' + encodeURIComponent(box.dataset.limit) : ''));
+    box.classList.add('learning-list');
     box.textContent = '';
     if (!posts.length) {
       box.appendChild(h('div', { class: 'learning-empty', text: 'New learning resources will appear here. Subscribe to receive updates.' }));
