@@ -142,8 +142,9 @@
             await call('/api/admin/images/' + sl.id, 'PUT', { src: src, alt: alt.value });
             dirty = false; delete pictureDirtySlots[sl.id]; pictureUnsaved = Object.keys(pictureDirtySlots).length > 0;
             notice(dashMsg, 'ok', 'Picture saved successfully.');
-            if (objectUrl) URL.revokeObjectURL(objectUrl);
-            buildSlots();
+            if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
+            if (preview) preview.src = src; rm.disabled = false; save.disabled = true;
+            if (!pictureUnsaved) buildSlots();
           } catch (e) { status.textContent = 'Not saved'; status.className = 'picture-save-state unsaved'; save.disabled = false; fail(e); }
         });
         rm.addEventListener('click', function () {
@@ -255,7 +256,7 @@
           btn('Edit', 'secondary', function () { editTestimonial(t); }),
           btn('Delete', 'danger', function () { if (confirm('Delete this testimonial?')) call('/api/admin/testimonials/' + t.id, 'DELETE').then(load).catch(fail); })
         ]);
-        tb.appendChild(h('tr', {}, [cell(t.name + (t.role ? ' · ' + t.role : '') + (t.project ? ' · ' + t.project : '')), cell(t.quote + (t.rating ? '  ★'.repeat(Number(t.rating)) : ''), 'wrap'), h('td', {}, [featured]), h('td', {}, [actions])]));
+        tb.appendChild(h('tr', {}, [cell(t.name + (t.role ? ' · ' + t.role : '') + (t.project ? ' · ' + t.project : '')), h('td', { class: 'wrap' }, [h('p', { text: t.quote }), t.rating ? h('span', { class: 'testimonial-stars', text: '★'.repeat(Math.max(1, Math.min(5, Number(t.rating)))) }) : h('span', {})]), h('td', {}, [featured]), h('td', {}, [actions])]));
       });
       if (!approvedTestimonials.length) tb.appendChild(h('tr', {}, [h('td', { colspan: 4, text: 'No approved testimonials yet.' })]));
 
