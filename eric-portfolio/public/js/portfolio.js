@@ -16,19 +16,21 @@
   function card(p) {
     var kids = [];
     if (p.image) {
-      var pic = h('button', { class: 'pf-img', type: 'button', 'aria-label': 'View larger' }, [
-        h('img', { src: p.image, alt: p.title || p.category || 'Portfolio picture', loading: 'lazy', referrerpolicy: 'no-referrer' })
+      var pic = h('button', { class: 'pf-img', type: 'button', 'aria-label': 'View larger image' }, [
+        h('img', { src: p.image, alt: p.title || p.category || 'Project image', loading: 'lazy', referrerpolicy: 'no-referrer' })
       ]);
       pic.addEventListener('click', function () { openBox(p); });
       kids.push(pic);
+    } else {
+      kids.push(h('div', { class: 'pf-placeholder', 'aria-hidden': 'true' }, [h('span', { text: p.category || 'Selected work' })]));
     }
     var body = [];
-    if (p.category) body.push(h('span', { class: 'tag', text: p.category }));
-    if (p.title) body.push(h('h3', { class: 'mt10', text: p.title }));
-    if (p.description) body.push(h('p', { text: p.description }));
-    if (p.link) body.push(h('p', { class: 'mt12' }, [h('a', { href: p.link, target: '_blank', rel: 'noopener noreferrer', text: 'View project \u2192' })]));
+    if (p.category) body.push(h('span', { class: 'pf-category', text: p.category }));
+    if (p.title) body.push(h('h3', { class: 'pf-title', text: p.title }));
+    if (p.description) body.push(h('p', { class: 'pf-description', text: p.description }));
+    if (p.link) body.push(h('a', { class: 'pf-link', href: p.link, target: '_blank', rel: 'noopener noreferrer', text: 'View project' }));
     if (body.length) kids.push(h('div', { class: 'pf-body' }, body));
-    return h('div', { class: 'card pf-card' }, kids);
+    return h('article', { class: 'card pf-card' }, kids);
   }
   function render() {
     box.textContent = '';
