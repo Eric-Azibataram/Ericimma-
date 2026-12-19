@@ -4,7 +4,7 @@
   var key = 'lt_' + id, token = params.get('token') || '';
   try { if (token) localStorage.setItem(key, token); else token = localStorage.getItem(key) || ''; } catch (e) {}
   var title = $('#lTitle'), meta = $('#lMeta'), body = $('#lBody'), msg = $('#lMsg'), buy = $('#buyBox');
-  function show(d) { title.textContent = d.title; meta.textContent = fmtDate(d.createdAt) + (d.price > 0 ? ' \u2022 Paid lesson' : ''); document.title = d.title + ' | Eric Azibataram'; }
+  function show(d) { title.textContent = d.title; meta.textContent = fmtDate(d.createdAt) + (d.price > 0 ? ' \u2022 Paid lesson' : ''); document.title = d.title + ' | Eric Azibataram'; var figure = $('#lImageFigure'), image = $('#lImage'); if (d.image) { image.src = d.image; image.alt = d.title + ' featured image'; figure.classList.remove('hidden'); } else { image.removeAttribute('src'); figure.classList.add('hidden'); } }
   try {
     var d = await api('/api/lessons/' + encodeURIComponent(id) + (token ? '?token=' + encodeURIComponent(token) : ''));
     show(d); body.innerHTML = d.body;
