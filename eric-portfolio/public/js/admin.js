@@ -257,7 +257,12 @@
     var title = document.getElementById('sectionTitle'); if (title) title.textContent = active ? active.textContent.trim() : 'Overview';
     window.scrollTo(0, 0);
   }
-  document.querySelectorAll('.nav-item').forEach(function (b) { b.addEventListener('click', function () { openSection(b.getAttribute('data-section')); }); });
+  document.querySelectorAll('.nav-item').forEach(function (b) { b.addEventListener('click', function () { openSection(b.getAttribute('data-section')); closeMobileNav(); }); });
+  var menuBtn = document.getElementById('mobileMenuBtn'), sidebar = document.querySelector('.admin-sidebar'), navBackdrop = document.getElementById('adminNavBackdrop');
+  function closeMobileNav() { if (sidebar) sidebar.classList.remove('mobile-open'); if (navBackdrop) navBackdrop.classList.remove('open'); if (menuBtn) menuBtn.setAttribute('aria-expanded','false'); }
+  if (menuBtn) menuBtn.addEventListener('click', function () { var open = sidebar.classList.toggle('mobile-open'); if (navBackdrop) navBackdrop.classList.toggle('open',open); menuBtn.setAttribute('aria-expanded',String(open)); });
+  if (navBackdrop) navBackdrop.addEventListener('click',closeMobileNav);
+
   document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { openSection(b.getAttribute('data-go')); }); });
   document.querySelectorAll('[data-filter]').forEach(function (input) {
     input.addEventListener('input', function () {
