@@ -35,3 +35,38 @@
 .upload-progress{position:sticky;top:10px;z-index:40;background:var(--ad-surface);border:1px solid var(--ad-line);border-radius:10px;padding:11px 14px;margin:0 0 14px;box-shadow:var(--ad-shadow)}.upload-progress-top{display:flex;justify-content:space-between;gap:12px;font-size:.75rem;color:var(--ad-ink);margin-bottom:8px}.upload-progress-top b{color:#94733a}.upload-progress-track{height:7px;border-radius:10px;background:var(--ad-surface-2);overflow:hidden}.upload-progress-track span{display:block;width:0;height:100%;border-radius:10px;background:linear-gradient(90deg,#a8894f,#d5bd8d);transition:width .12s linear}
 
 .mobile-menu-btn{display:none}.admin-nav-backdrop{display:none}@media(max-width:760px){.mobile-menu-btn{display:grid;place-items:center}}
+
+
+/* Advanced revenue analytics */
+.chart-heading{align-items:flex-start}.chart-subtitle{font-size:.76rem;margin:5px 0 0;line-height:1.45}
+.chart-toolbar{display:flex;gap:6px;justify-content:flex-end;margin:-2px 0 14px}
+.range-btn{border:1px solid var(--ad-line);background:var(--ad-surface-2);color:var(--ad-muted);border-radius:8px;padding:7px 12px;min-width:43px;min-height:36px;font-size:.72rem;font-weight:800;cursor:pointer;transition:all .18s ease}
+.range-btn:hover,.range-btn.active{background:var(--ad-navy);border-color:var(--ad-navy);color:#fff}
+.chart-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 12px}
+.chart-kpi{background:var(--ad-surface-2);border:1px solid var(--ad-line);border-radius:10px;padding:11px 12px;min-width:0}
+.chart-kpi small{display:block;color:var(--ad-muted);font-size:.68rem;margin-bottom:5px}
+.chart-kpi strong{display:block;color:var(--ad-ink);font:800 1rem Manrope,'DM Sans',sans-serif;overflow-wrap:anywhere}
+.sales-chart{min-height:210px;display:block;position:relative;width:100%;overflow:hidden}
+.revenue-svg{width:100%;height:auto;display:block;overflow:visible}
+.chart-gridline{stroke:var(--ad-line);stroke-width:1;stroke-dasharray:3 5}
+.chart-axis-label{fill:var(--ad-muted);font:11px 'DM Sans',sans-serif}
+.chart-area{fill:rgba(196,166,106,.16)}
+.chart-line{fill:none;stroke:#b08d50;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.chart-point{fill:var(--ad-surface);stroke:#b08d50;stroke-width:3;cursor:pointer}
+.chart-point:focus{outline:none;stroke:#4f83c2;stroke-width:4}
+.chart-empty{min-height:205px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px 12px}
+.chart-empty-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--ad-gold-soft);color:#94733a;font-size:1.35rem;margin-bottom:10px}
+.chart-empty strong{font:700 .9rem Manrope,'DM Sans',sans-serif;color:var(--ad-ink)}
+.chart-empty p{max-width:330px;font-size:.76rem;line-height:1.55;margin:6px 0 0}
+.lesson-breakdown-panel{margin-top:16px}
+.lesson-breakdown{display:grid;gap:14px}
+.lesson-revenue-meta{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:7px}
+.lesson-revenue-meta strong{font-size:.82rem;color:var(--ad-ink);font-weight:700;overflow-wrap:anywhere}
+.lesson-revenue-meta small{font-size:.7rem;color:var(--ad-muted);white-space:nowrap}
+.lesson-revenue-value{display:flex;align-items:center;gap:12px}
+.lesson-revenue-value strong{font-size:.75rem;color:var(--ad-ink);white-space:nowrap}
+.lesson-revenue-track{height:7px;flex:1;background:var(--ad-surface-2);border-radius:10px;overflow:hidden}
+.lesson-revenue-track i{display:block;height:100%;background:linear-gradient(90deg,#9c7b43,#d7bf8c);border-radius:10px;transition:width .35s ease}
+@media(max-width:760px){.chart-toolbar{justify-content:flex-start;margin-top:10px}.chart-summary{gap:6px}.chart-kpi{padding:9px 8px}.chart-kpi small{font-size:.62rem}.chart-kpi strong{font-size:.86rem}.sales-chart{min-height:190px}.chart-axis-label{font-size:10px}}
+@media(max-width:390px){.chart-summary{grid-template-columns:1fr 1fr}.chart-kpi:first-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.range-btn,.lesson-revenue-track i{transition:none}}
