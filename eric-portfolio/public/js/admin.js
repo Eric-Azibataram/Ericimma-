@@ -70,7 +70,7 @@
           } catch (e) { fail(e); }
           save.disabled = false;
         });
-        rm.addEventListener('click', function () { call('/api/admin/images/' + sl.id, 'DELETE').then(buildSlots).catch(fail); });
+        rm.addEventListener('click', function () { if (confirm('Remove this picture from your website?')) call('/api/admin/images/' + sl.id, 'DELETE').then(buildSlots).catch(fail); });
         var kids = [h('strong', { text: sl.label }), h('p', { class: 'muted', text: sl.help })];
         if (cur && cur.src) kids.push(h('img', { src: cur.src, alt: '' }));
         kids.push(h('div', { class: 'stack' }, [h('div', {}, [h('label', { text: 'Upload from phone or computer' }), file]), h('div', {}, [h('label', { text: 'Or picture link' }), link]),
@@ -160,7 +160,7 @@
       var sb = $('#subBody'); sb.textContent = '';
       d.subscribers.forEach(function (s) {
         sb.appendChild(h('tr', {}, [cell(s.email), cell(fmtDate(s.createdAt)),
-          h('td', {}, [btn('Remove', 'danger', function () { call('/api/admin/subscribers/' + s.id, 'DELETE').then(load).catch(fail); })])]));
+          h('td', {}, [btn('Remove', 'danger', function () { if (confirm('Remove this subscriber?')) call('/api/admin/subscribers/' + s.id, 'DELETE').then(load).catch(fail); })])]));
       });
       if (!d.subscribers.length) sb.appendChild(h('tr', {}, [h('td', { colspan: 3, text: 'No subscribers yet.' })]));
     } catch (e) { /* handled in call() */ }
