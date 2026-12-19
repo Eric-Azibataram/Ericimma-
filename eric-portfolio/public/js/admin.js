@@ -143,14 +143,27 @@
 
       var pb = $('#postBody'); pb.textContent = '';
       d.posts.forEach(function (p) {
-        pb.appendChild(h('tr', {}, [cell(fmtDate(p.createdAt)), cell(p.title + (p.price > 0 ? '  (' + naira(p.price) + ')' : '') + (p.file ? '  [file: ' + p.file.name + ']' : '')),
-          h('td', {}, [btn('Delete', 'danger', function () { if (confirm('Delete this post?')) call('/api/admin/posts/' + p.id, 'DELETE').then(load).catch(fail); })])]));
+        var titleCell = h('td', {}, [
+          h('strong', { text: p.title }),
+          h('div', { class: 'post-meta' }, [
+            h('span', { class: 'status-pill ' + (p.price > 0 ? 'paid' : 'free'), text: p.price > 0 ? 'Paid' : 'Free' }),
+            p.file ? h('span', { class: 'attachment-chip', text: '↳ ' + p.file.name }) : h('span', { class: 'muted', text: 'No attachment' })
+          ])
+        ]);
+        var row = h('tr', { 'data-post-type': p.price > 0 ? 'paid' : 'free' }, [
+          cell(fmtDate(p.createdAt)), titleCell,
+          h('td', {}, [h('div', { class: 'row-actions' }, [
+            btn('Edit', 'secondary', function () { editPost(p); }),
+            btn('Delete', 'danger', function () { if (confirm('Delete this lesson? This cannot be undone.')) call('/api/admin/posts/' + p.id, 'DELETE').then(load).catch(fail); })
+          ])])
+        ]);
+        pb.appendChild(row);
       });
       var paidOrders = d.orders.filter(function (o) { return o.status === 'paid'; });
       $('#sRev').textContent = naira(paidOrders.reduce(function (t, o) { return t + o.amount; }, 0));
       var ob = $('#ordBody'); ob.textContent = '';
       d.orders.slice().reverse().forEach(function (o) {
-        ob.appendChild(h('tr', {}, [cell(fmtDate(o.createdAt)), cell(o.title), cell(o.email), cell(naira(o.amount)), cell(o.status)]));
+        ob.appendChild(h('tr', {}, [cell(fmtDate(o.createdAt)), cell(o.title), cell(o.email), cell(naira(o.amount)), h('td', {}, [h('span', { class: 'status-pill order-' + String(o.status || 'pending').toLowerCase(), text: o.status || 'Pending' })])]));
       });
       if (!d.orders.length) ob.appendChild(h('tr', {}, [h('td', { colspan: 5, text: 'No lesson sales yet.' })]));
 
@@ -205,16 +218,52 @@
   function uploadFile(f) {
     return uploadRequest('/api/admin/upload-file', { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf, 'X-File-Name': encodeURIComponent(f.name) }, f, 'Uploading masterclass file…');
   }
+  function updateLessonPreview() {
+    var title = $('#pTitle').value.trim(), content = $('#pContent').value.trim(), price = Number($('#pPrice').value) || 0, file = $('#pFile').files[0];
+    $('#previewTitle').textContent = title || 'Your lesson title';
+    $('#previewExcerpt').textContent = content ? (content.length > 180 ? content.slice(0, 180).trim() + '…' : content) : 'Your public preview will appear here as you type.';
+    $('#previewPrice').textContent = price > 0 ? 'Paid' : 'Free';
+    $('#previewAmount').textContent = price > 0 ? naira(price) : 'Free';
+    $('#previewAttachment').textContent = file ? file.name : ($('#pEditId').value ? 'Existing attachment retained unless replaced' : 'No attachment selected');
+  }
+  function resetPostEditor() {
+    $('#postForm').reset(); $('#pEditId').value = '';
+    $('#postEditorHeading').textContent = 'Publish a lesson or announcement';
+    $('#postSubmitBtn').textContent = 'Publish lesson';
+    $('#cancelPostEdit').classList.add('hidden');
+    updateLessonPreview();
+  }
+  function editPost(post) {
+    openSection('lessons');
+    $('#pEditId').value = post.id; $('#pTitle').value = post.title || '';
+    $('#pContent').value = post.content || ''; $('#pPrice').value = String(post.price || 0);
+    $('#pPremium').value = post.premium || '';
+    $('#pFile').value = '';
+    $('#postEditorHeading').textContent = 'Edit lesson';
+    $('#postSubmitBtn').textContent = 'Save lesson changes';
+    $('#cancelPostEdit').classList.remove('hidden');
+    updateLessonPreview();
+    $('#pTitle').focus();
+    window.scrollTo(0, 0);
+  }
+  ['pTitle','pContent','pPrice','pFile'].forEach(function (id) { $('#' + id).addEventListener('input', updateLessonPreview); $('#' + id).addEventListener('change', updateLessonPreview); });
+  $('#cancelPostEdit').addEventListener('click', resetPostEditor);
   $('#postForm').addEventListener('submit', async function (e) {
     e.preventDefault();
-    var btn = $('#postForm').querySelector('button[type=submit]'); btn.disabled = true;
+    var submit = $('#postSubmitBtn'); submit.disabled = true;
     try {
-      var fileId = '', fileName = '', f = $('#pFile').files[0];
-      if (f) { notice(dashMsg, 'ok', 'Uploading your file, please wait...'); var up = await uploadFile(f); fileId = up.fileId; fileName = up.name; }
-      await call('/api/admin/posts', 'POST', { title: $('#pTitle').value, content: $('#pContent').value, price: $('#pPrice').value, premium: $('#pPremium').value, fileId: fileId, fileName: fileName });
-      $('#postForm').reset(); notice(dashMsg, 'ok', 'Published!'); load();
+      var editId = $('#pEditId').value, fileId = '', fileName = '', f = $('#pFile').files[0];
+      if (f) {
+        if (f.size > 25 * 1024 * 1024) throw new Error('The attachment must be 25 MB or smaller.');
+        if (!/\.(pdf|doc|docx|pptx|xlsx|zip)$/i.test(f.name)) throw new Error('Choose a PDF, Word, PowerPoint, Excel or ZIP file.');
+        notice(dashMsg, 'ok', 'Uploading your file, please wait...');
+        var up = await uploadFile(f); fileId = up.fileId; fileName = up.name;
+      }
+      var payload = { title: $('#pTitle').value, content: $('#pContent').value, price: $('#pPrice').value, premium: $('#pPremium').value, fileId: fileId, fileName: fileName };
+      await call(editId ? '/api/admin/posts/' + editId : '/api/admin/posts', editId ? 'PATCH' : 'POST', payload);
+      resetPostEditor(); notice(dashMsg, 'ok', editId ? 'Lesson changes saved.' : 'Lesson published.'); load();
     } catch (err) { fail(err); }
-    btn.disabled = false;
+    submit.disabled = false;
   });
   $('#setForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -270,9 +319,22 @@
     input.addEventListener('input', function () {
       var body = document.getElementById(input.getAttribute('data-filter')); if (!body) return;
       var q = input.value.toLowerCase();
+      if (body.id === 'postBody') { applyPostFilters(); return; }
       Array.prototype.forEach.call(body.querySelectorAll('tr'), function (tr) { tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) < 0; });
     });
   });
+  function applyPostFilters() {
+    var body = document.getElementById('postBody'), search = document.querySelector('[data-filter="postBody"]'), type = document.getElementById('postTypeFilter');
+    if (!body) return;
+    var q = search ? search.value.toLowerCase() : '', kind = type ? type.value : 'all';
+    Array.prototype.forEach.call(body.querySelectorAll('tr[data-post-type]'), function (tr) {
+      var matchesText = !q || tr.textContent.toLowerCase().indexOf(q) >= 0;
+      var matchesType = kind === 'all' || tr.getAttribute('data-post-type') === kind;
+      tr.hidden = !(matchesText && matchesType);
+    });
+  }
+  var postTypeFilter = document.getElementById('postTypeFilter');
+  if (postTypeFilter) postTypeFilter.addEventListener('change', applyPostFilters);
   var themeToggle = document.getElementById('themeToggle');
   try { if (localStorage.getItem('owner-admin-theme') === 'dark') document.body.classList.add('dark'); } catch (e) {}
   if (themeToggle) themeToggle.addEventListener('click', function () {
