@@ -75,7 +75,7 @@
   function uploadBlob(blob) {
     return uploadRequest('/api/admin/upload', { 'Content-Type': 'image/jpeg', 'X-CSRF-Token': csrf }, blob, 'Uploading image…');
   }
-  var pictureUnsaved = false;
+  var pictureUnsaved = false, pictureDirtySlots = {};
   function buildSlots() {
     var wrap = $('#picSlots'); wrap.textContent = '';
     api('/api/images').then(function (imgs) {
@@ -91,7 +91,7 @@
         var objectUrl = '';
         var dirty = false;
         function markDirty() {
-          dirty = true; pictureUnsaved = true;
+          dirty = true; pictureDirtySlots[sl.id] = true; pictureUnsaved = Object.keys(pictureDirtySlots).length > 0;
           status.textContent = 'Unsaved changes'; status.className = 'picture-save-state unsaved';
           save.disabled = false;
         }
@@ -140,7 +140,7 @@
             }
             if (!src) throw new Error('Choose an image or paste an HTTPS image link first.');
             await call('/api/admin/images/' + sl.id, 'PUT', { src: src, alt: alt.value });
-            dirty = false; pictureUnsaved = false;
+            dirty = false; delete pictureDirtySlots[sl.id]; pictureUnsaved = Object.keys(pictureDirtySlots).length > 0;
             notice(dashMsg, 'ok', 'Picture saved successfully.');
             if (objectUrl) URL.revokeObjectURL(objectUrl);
             buildSlots();
@@ -149,7 +149,7 @@
         rm.addEventListener('click', function () {
           if (!cur || !cur.src || !confirm('Remove this picture from your website?')) return;
           rm.disabled = true;
-          call('/api/admin/images/' + sl.id, 'DELETE').then(function () { pictureUnsaved = false; notice(dashMsg, 'ok', 'Picture removed.'); buildSlots(); }).catch(function (e) { rm.disabled = false; fail(e); });
+          call('/api/admin/images/' + sl.id, 'DELETE').then(function () { delete pictureDirtySlots[sl.id]; pictureUnsaved = Object.keys(pictureDirtySlots).length > 0; notice(dashMsg, 'ok', 'Picture removed.'); buildSlots(); }).catch(function (e) { rm.disabled = false; fail(e); });
         });
         var card = h('article', { class: 'picture-manager-card' }, [
           h('div', { class: 'picture-card-heading' }, [h('div', {}, [h('strong', { text: sl.label }), h('p', { class: 'muted', text: sl.help })]), status]),
@@ -365,11 +365,14 @@
   });
 
   function openSection(name) {
+    var currentPanel = document.querySelector('.admin-section.active');
+    if (pictureUnsaved && currentPanel && currentPanel.getAttribute('data-panel') === 'pictures' && name !== 'pictures' && !confirm('You have unsaved picture changes. Leave this section without saving?')) return false;
     document.querySelectorAll('.admin-section').forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-panel') === name); });
     document.querySelectorAll('.nav-item').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-section') === name); });
     var active = document.querySelector('.nav-item[data-section="' + name + '"]');
     var title = document.getElementById('sectionTitle'); if (title) title.textContent = active ? active.textContent.trim() : 'Overview';
     window.scrollTo(0, 0);
+    return true;
   }
   document.querySelectorAll('.nav-item').forEach(function (b) { b.addEventListener('click', function () { openSection(b.getAttribute('data-section')); closeMobileNav(); }); });
   var menuBtn = document.getElementById('mobileMenuBtn'), sidebar = document.querySelector('.admin-sidebar'), navBackdrop = document.getElementById('adminNavBackdrop');
