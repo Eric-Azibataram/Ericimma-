@@ -365,7 +365,7 @@ function sanitizeRichText(value, max) {
   let html = clean(value, max).replace(/<!--[\s\S]*?-->/g, '');
   html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
   html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)\b[^>]*\/?\s*>/gi, '');
-  const allowed = new Set(['p','br','strong','b','em','i','u','h2','h3','h4','ul','ol','li','blockquote','a']);
+  const allowed = new Set(['p','div','br','strong','b','em','i','u','h2','h3','h4','ul','ol','li','blockquote','a']);
   return html.replace(/<\/?([a-z][a-z0-9]*)(?:\s[^<>]*?)?\s*\/?\s*>/gi, (tag, rawName) => {
     const name = rawName.toLowerCase(); if (!allowed.has(name)) return '';
     if (tag.startsWith('</')) return name === 'br' ? '' : '</' + name + '>';
@@ -377,7 +377,7 @@ function sanitizeRichText(value, max) {
 const httpUrl = (v) => { try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
 /* ---------- Admin API (all behind login + CSRF) ---------- */
 app.get('/api/admin/data', requireAdmin, (req, res) => {
-  res.json({ posts: db.posts, bookings: db.bookings, subscribers: db.subscribers, services: db.services, portfolio: db.portfolio, orders: db.orders, settings: db.settings, testimonials: db.testimonials, mail: { enabled: mailer.enabled || formspree.enabled, to: mailer.owner || 'your Formspree inbox' }, storageWarning: !remote && PROD && !process.env.DATA_DIR });
+  res.json({ posts: db.posts.map((p) => ({ ...p, content: sanitizeRichText(p.content, 8000), premium: sanitizeRichText(p.premium, 40000) })), bookings: db.bookings, subscribers: db.subscribers, services: db.services, portfolio: db.portfolio, orders: db.orders, settings: db.settings, testimonials: db.testimonials, mail: { enabled: mailer.enabled || formspree.enabled, to: mailer.owner || 'your Formspree inbox' }, storageWarning: !remote && PROD && !process.env.DATA_DIR });
 });
 
 app.post('/api/admin/posts', requireAdmin, async (req, res) => {
