@@ -94,6 +94,9 @@
   async function load() {
     try {
       var d = await call('/api/admin/data', 'GET');
+      var mailStatus = document.getElementById('mailStatus');
+      if (mailStatus) { mailStatus.textContent = d.mail && d.mail.enabled ? 'Configured' : 'Action needed'; mailStatus.style.background = d.mail && d.mail.enabled ? '#e7f5ed' : '#f4eddf'; mailStatus.style.color = d.mail && d.mail.enabled ? '#286746' : '#81622d'; }
+      renderOverview(d);
       if (d.storageWarning && !storeWarned) { storeWarned = true; notice(dashMsg, 'err', 'WARNING: your bookings and lessons are saved in temporary files and will be erased when the site restarts. Connect Supabase (see the README) or attach a Render disk.'); }
       if (d.mail && !d.mail.enabled && !mailWarned && !storeWarned) { mailWarned = true; notice(dashMsg, 'err', 'Booking alerts are OFF. Add FORMSPREE_URL in your hosting settings to get an email for every booking.'); }
       $('#sBook').textContent = d.bookings.length;
@@ -224,5 +227,78 @@
     } catch (err) { fail(err); }
     btn.disabled = false;
   });
+
+  function openSection(name) {
+    document.querySelectorAll('.admin-section').forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-panel') === name); });
+    document.querySelectorAll('.nav-item').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-section') === name); });
+    var active = document.querySelector('.nav-item[data-section="' + name + '"]');
+    var title = document.getElementById('sectionTitle'); if (title) title.textContent = active ? active.textContent.trim() : 'Overview';
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('.nav-item').forEach(function (b) { b.addEventListener('click', function () { openSection(b.getAttribute('data-section')); }); });
+  document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { openSection(b.getAttribute('data-go')); }); });
+  document.querySelectorAll('[data-filter]').forEach(function (input) {
+    input.addEventListener('input', function () {
+      var body = document.getElementById(input.getAttribute('data-filter')); if (!body) return;
+      var q = input.value.toLowerCase();
+      Array.prototype.forEach.call(body.querySelectorAll('tr'), function (tr) { tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) < 0; });
+    });
+  });
+  var themeToggle = document.getElementById('themeToggle');
+  try { if (localStorage.getItem('owner-admin-theme') === 'dark') document.body.classList.add('dark'); } catch (e) {}
+  if (themeToggle) themeToggle.addEventListener('click', function () {
+    document.body.classList.toggle('dark');
+    try { localStorage.setItem('owner-admin-theme', document.body.classList.contains('dark') ? 'dark' : 'light'); } catch (e) {}
+  });
+  function renderOverview(d) {
+    var chart = document.getElementById('salesChart'), feed = document.getElementById('activityFeed');
+    if (!chart || !feed) return;
+    var now = new Date(), months = [];
+    for (var i = 5; i >= 0; i--) { var dt = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ key: dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0'), label: dt.toLocaleDateString(undefined,{month:'short'}), total: 0 }); }
+    (d.orders || []).forEach(function (o) {
+      if (o.status !== 'paid') return;
+      var dt = new Date(o.createdAt), key = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0');
+      var m = months.find(function (x) { return x.key === key; }); if (m) m.total += Number(o.amount) || 0;
+    });
+    var max = Math.max.apply(null, months.map(function (m) { return m.total; }).concat([1]));
+    chart.textContent = '';
+    var bars = h('div', { class: 'chart-bars' });
+    months.forEach(function (m) {
+      var col = h('div', { class: 'chart-col' }), amount = h('span', { class: 'chart-amount', text: m.total ? naira(m.total) : '—' });
+      var track = h('div', { class: 'chart-track' }), bar = h('div', { class: 'chart-bar' });
+      bar.style.height = Math.max(3, Math.round(m.total / max * 100)) + '%'; track.appendChild(bar);
+      col.appendChild(amount); col.appendChild(track); col.appendChild(h('small', { text: m.label })); bars.appendChild(col);
+    });
+    chart.appendChild(bars);
+    var items = [];
+    (d.bookings || []).slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));}).slice(0,3).forEach(function(b){items.push({date:b.createdAt,text:'New booking · '+b.name});});
+    (d.orders || []).slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));}).slice(0,3).forEach(function(o){items.push({date:o.createdAt,text:(o.status==='paid'?'Lesson payment received · ':'Lesson order · ')+o.title});});
+    (d.posts || []).slice(0,2).forEach(function(p){items.push({date:p.createdAt,text:'Published lesson · '+p.title});});
+    items.sort(function(a,b){return String(b.date).localeCompare(String(a.date));}); feed.textContent='';
+    items.slice(0,5).forEach(function(it){feed.appendChild(h('div',{class:'activity-item'},[h('span',{class:'activity-dot'}),h('div',{},[h('strong',{text:it.text}),h('small',{text:fmtDate(it.date)})])]));});
+    if (!items.length) feed.appendChild(h('p',{class:'muted',text:'No recent activity yet. Your new bookings and sales will appear here.'}));
+  }
+  var projectFiles = document.getElementById('oFiles'), preview = document.getElementById('portfolioPreview');
+  if (projectFiles && preview) projectFiles.addEventListener('change', function () {
+    preview.textContent = '';
+    Array.prototype.slice.call(projectFiles.files || []).slice(0,8).forEach(function(file){
+      if (!/^image\//.test(file.type)) return;
+      var url = URL.createObjectURL(file), img = h('img',{src:url,alt:file.name,title:file.name});
+      img.addEventListener('load',function(){URL.revokeObjectURL(url);}); preview.appendChild(img);
+    });
+  });
+  var idleTimer = null, idleLimit = 30 * 60 * 1000;
+  function resetIdle() {
+    clearTimeout(idleTimer);
+    if (dashView.classList.contains('hidden')) return;
+    idleTimer = setTimeout(function () {
+      call('/api/admin/logout','POST').catch(function(){});
+      csrf=''; showLogin(); notice(document.getElementById('loginMsg'),'err','Your session was locked after 30 minutes of inactivity. Please sign in again.');
+    }, idleLimit);
+  }
+  ['pointerdown','keydown','touchstart','click'].forEach(function(evt){document.addEventListener(evt,resetIdle,{passive:true});});
+  var originalShowDash = showDash;
+  showDash = function(){ originalShowDash(); resetIdle(); };
+
   api('/api/admin/session').then(function (s) { if (s.authenticated) { csrf = s.csrf; showDash(); } else showLogin(); }).catch(showLogin);
 })();
