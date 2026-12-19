@@ -162,7 +162,7 @@
           previewWrap, zone,
           h('div', { class: 'picture-link-field' }, [h('label', { text: 'Or use an image link' }), link]),
           h('div', { class: 'picture-alt-field' }, [h('label', { text: 'Image description (alt text)' }), alt]),
-          caption ? h('div', { class: 'picture-alt-field' }, [h('label', { text: 'Public caption' }), caption]) : null,
+          caption ? h('div', { class: 'picture-alt-field' }, [h('label', { text: 'Public caption' }), caption]) : h('div', { class: 'hidden' }),
           h('div', { class: 'row-actions picture-actions' }, [save, rm])
         ]);
         wrap.appendChild(card);
