@@ -186,13 +186,27 @@ app.get('/api/config', (req, res) => res.json({ whatsapp: WHATSAPP, paymentsEnab
 app.get('/api/images', (req, res) => res.json(db.images));
 app.get('/api/services', (req, res) => res.json(db.services));
 app.get('/api/portfolio', (req, res) => res.json(db.portfolio));
+app.post('/api/testimonials', formLimiter, (req, res) => {
+  const b = req.body || {};
+  if (b.website) return res.json({ success: true });
+  if (b.consent !== true) return res.status(400).json({ error: 'Please confirm that this feedback is genuine and may be published after review.' });
+  const name = clean(b.name, 60), role = clean(b.role, 80), project = clean(b.project, 100), quote = clean(b.quote, 600);
+  const rating = Math.round(Number(b.rating) || 5);
+  if (name.length < 2 || project.length < 2 || quote.length < 10) return res.status(400).json({ error: 'Please provide your name, project and feedback (at least 10 characters).' });
+  if (rating < 1 || rating > 5) return res.status(400).json({ error: 'Please choose a valid rating.' });
+  if ((db.testimonials || []).length >= 100) return res.status(503).json({ error: 'Feedback submissions are temporarily closed.' });
+  db.testimonials.unshift({ id: crypto.randomUUID(), name, role, project, quote, rating, status: 'pending', featured: false, createdAt: new Date().toISOString() });
+  save();
+  res.status(201).json({ success: true, message: 'Thank you. Your feedback has been submitted for review.' });
+});
+
 app.get('/api/site', (req, res) => {
   const st = db.settings || {};
   res.json({
     stats: (st.stats || []).filter((x) => x && x.value && x.label),
     hours: String(st.hours || '').split('\n').map((l) => l.trim()).filter(Boolean),
     phone: st.phone || '', email: st.email || '', whatsapp: WHATSAPP,
-    testimonials: (db.testimonials || []).map(({ id, quote, name, role }) => ({ id, quote, name, role }))
+    testimonials: (db.testimonials || []).filter((t) => t.status !== 'pending' && t.status !== 'rejected' && t.featured !== false).map(({ id, quote, name, role, project, rating }) => ({ id, quote, name, role, project, rating }))
   });
 });
 
@@ -459,9 +473,27 @@ app.post('/api/admin/testimonials', requireAdmin, (req, res) => {
   const quote = clean(req.body?.quote, 600), name = clean(req.body?.name, 60), role = clean(req.body?.role, 60);
   if (quote.length < 10 || !name) return res.status(400).json({ error: 'Add the testimonial text (10+ characters) and the name of the person.' });
   if (db.testimonials.length >= 30) return res.status(400).json({ error: 'You already have 30 testimonials. Delete one first.' });
-  db.testimonials.unshift({ id: crypto.randomUUID(), quote, name, role, createdAt: new Date().toISOString() });
+  const project = clean(req.body?.project, 100), rating = Math.min(5, Math.max(1, Math.round(Number(req.body?.rating) || 5)));
+  db.testimonials.unshift({ id: crypto.randomUUID(), quote, name, role, project, rating, status: 'approved', featured: req.body?.featured !== false, createdAt: new Date().toISOString() });
   save(); res.status(201).json({ success: true });
 });
+app.patch('/api/admin/testimonials/:id', requireAdmin, (req, res) => {
+  const item = db.testimonials.find((t) => t.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Testimonial not found.' });
+  const b = req.body || {};
+  if (b.status !== undefined) {
+    if (!['pending', 'approved', 'rejected'].includes(b.status)) return res.status(400).json({ error: 'Invalid testimonial status.' });
+    item.status = b.status;
+  }
+  if (b.featured !== undefined) item.featured = !!b.featured;
+  if (b.name !== undefined) { const v = clean(b.name, 60); if (v.length < 2) return res.status(400).json({ error: 'Enter the client name.' }); item.name = v; }
+  if (b.role !== undefined) item.role = clean(b.role, 80);
+  if (b.project !== undefined) item.project = clean(b.project, 100);
+  if (b.quote !== undefined) { const v = clean(b.quote, 600); if (v.length < 10) return res.status(400).json({ error: 'Feedback must contain at least 10 characters.' }); item.quote = v; }
+  if (b.rating !== undefined) { const v = Math.round(Number(b.rating)); if (!Number.isFinite(v) || v < 1 || v > 5) return res.status(400).json({ error: 'Choose a rating from 1 to 5.' }); item.rating = v; }
+  item.updatedAt = new Date().toISOString(); save(); res.json({ success: true, testimonial: item });
+});
+
 app.delete('/api/admin/testimonials/:id', requireAdmin, (req, res) => {
   const n = db.testimonials.length; db.testimonials = db.testimonials.filter((t) => t.id !== req.params.id);
   if (db.testimonials.length === n) return res.status(404).json({ error: 'Not found.' });
