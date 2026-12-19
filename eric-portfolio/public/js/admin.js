@@ -137,7 +137,7 @@
         save.addEventListener('click', async function () {
           save.disabled = true; status.textContent = 'Saving…'; status.className = 'picture-save-state saving';
           try {
-            var src = link.value.trim();
+            var src = link.value.trim() || (cur && cur.src) || '';
             if (file.files[0]) {
               var compressed = await shrink(file.files[0]);
               if (compressed.size > 6 * 1024 * 1024) throw new Error('This image is still too large after compression. Please choose another image.');
