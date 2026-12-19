@@ -167,3 +167,11 @@
 .portfolio-admin-name strong{font-size:.8rem;overflow-wrap:anywhere}
 .portfolio-admin-name small{font-size:.68rem;color:var(--ad-muted)}
 .thumb-placeholder{width:58px;height:46px;display:grid;place-items:center;border:1px solid var(--ad-gold);border-radius:7px;color:#9b7a43;font:700 1rem Georgia,serif}
+
+/* Use the same official brand mark as the public website */
+.admin-logo-mark{display:block;width:44px;height:44px;flex:0 0 44px;object-fit:contain;border-radius:11px;box-shadow:0 3px 12px rgba(0,0,0,.2)}
+.login-brand{display:flex;align-items:center;justify-content:center;gap:12px}
+.login-brand .admin-logo-mark{width:50px;height:50px;flex-basis:50px}
+.admin-brand .admin-logo-mark{width:44px;height:44px;flex-basis:44px}
+.welcome-logo-mark{display:block;width:92px;height:92px;flex:0 0 92px;object-fit:contain;border-radius:18px;opacity:.96;filter:drop-shadow(0 8px 15px rgba(0,0,0,.16))}
+@media(max-width:760px){.admin-brand .admin-logo-mark{width:40px;height:40px;flex-basis:40px}.welcome-logo-mark{width:68px;height:68px;flex-basis:68px}}
