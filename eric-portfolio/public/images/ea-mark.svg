@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+<title id="title">EA monogram</title>
+<defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b3"/><stop offset=".42" stop-color="#d9a441"/><stop offset="1" stop-color="#a96d12"/></linearGradient>
+  <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#153b68"/><stop offset="1" stop-color="#071a33"/></linearGradient>
+</defs>
+<rect x="3" y="3" width="122" height="122" rx="27" fill="url(#navy)"/>
+<rect x="4.5" y="4.5" width="119" height="119" rx="25.5" fill="none" stroke="url(#gold)" stroke-width="3"/>
+<path d="M27 35h42l-7 13H42l-3 9h28l-7 12H35l-3 10h29l-8 13H15z" fill="#fff"/>
+<path d="M68 34 42 92h16l6-14h19l7 14h17L80 34zm1 31 5-12 6 12z" fill="url(#gold)"/>
+<path d="M17 99c25-4 50-16 76-39 8-7 14-15 18-25" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+<path d="m103 37 10-5-1 12" fill="none" stroke="url(#gold)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M79 101h7V91h-7zm11 0h7V84h-7zm11 0h7V76h-7z" fill="url(#gold)"/>
+</svg>
