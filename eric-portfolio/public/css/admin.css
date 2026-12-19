@@ -141,3 +141,19 @@
 @media(max-width:1100px){.settings-sticky-save{left:240px}}
 @media(max-width:760px){.weekly-schedule{grid-template-columns:1fr}.stats-preview{grid-template-columns:repeat(2,minmax(0,1fr))}.subscriber-actions{width:100%;flex-direction:column;align-items:stretch}.subscriber-actions .btn{align-self:flex-start}.settings-sticky-save{left:12px;right:12px;bottom:12px}.admin-page.dark .legacy-hours-note{background:#342d20;color:#e6ce9d}}
 @media(max-width:390px){.weekly-time-fields input{width:84px!important}}
+
+
+/* Testimonial review and submission */
+.admin-page .inline-check{display:flex;align-items:center;gap:9px;font-size:.78rem}
+.admin-page .inline-check input{width:17px!important;height:17px;min-height:17px!important;accent-color:#a8894f}
+.testimonial-submit-card{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:30px;padding:clamp(20px,4vw,38px);border:1px solid var(--ad-line);border-radius:18px;background:linear-gradient(135deg,#f7f4ed,#fff)}
+.testimonial-submit-card .eyebrow{color:#9a7c46}.testimonial-submit-card .title{margin:0 0 10px}.testimonial-submit-card .lead{font-size:.9rem}
+.testimonial-submit-form{display:grid;gap:13px}.testimonial-submit-form label{display:block;font-size:.78rem;font-weight:700;margin-bottom:6px}.testimonial-submit-form input:not([type=checkbox]),.testimonial-submit-form textarea,.testimonial-submit-form select{width:100%;min-height:44px;padding:11px 12px;border:1px solid #dfe4eb;border-radius:9px;background:#fff;color:#1d293b;font:inherit}
+.testimonial-consent{display:flex!important;align-items:flex-start;gap:8px;font-weight:500!important;line-height:1.5}.testimonial-consent input{margin-top:3px;accent-color:#a8894f}
+.testimonial-submit-form .notice{margin:0}
+.testimonial-stars{color:#a8894f;letter-spacing:.12em;font-size:.9rem;margin-bottom:9px}
+.testimonial-project{display:block;color:var(--ad-muted);font-size:.7rem;margin-bottom:8px}
+.testimonial-person{display:flex;align-items:center;gap:10px;margin-top:12px}
+.testimonial-avatar{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#efe6d5;color:#765b2d;font-weight:800}
+.testimonial-person .who{margin:0}
+@media(max-width:760px){.testimonial-submit-card{grid-template-columns:1fr;gap:18px}.testimonial-submit-form .form-grid{grid-template-columns:1fr}}
