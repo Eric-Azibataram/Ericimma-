@@ -322,5 +322,7 @@
   var originalShowDash = showDash;
   showDash = function(){ originalShowDash(); resetIdle(); };
 
-  var baseNotice = window.notice, toastTimer = null;\n  window.notice = function (box, kind, msg) { baseNotice(box, kind, msg); if (box === dashMsg) { box.classList.add('admin-toast'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { box.classList.add('hidden'); }, 4200); } };\n  api('/api/admin/session').then(function (s) { if (s.authenticated) { csrf = s.csrf; showDash(); } else showLogin(); }).catch(showLogin);
+  var baseNotice = notice, toastTimer = null;
+  notice = function (box, kind, msg) { baseNotice(box, kind, msg); if (box === dashMsg) { box.classList.add('admin-toast'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { box.classList.add('hidden'); }, 4200); } };
+  api('/api/admin/session').then(function (s) { if (s.authenticated) { csrf = s.csrf; showDash(); } else showLogin(); }).catch(showLogin);
 })();
