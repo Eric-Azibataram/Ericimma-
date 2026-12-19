@@ -164,7 +164,7 @@
     }).catch(function (e) { fail(e); });
   }
   window.addEventListener('beforeunload', function (e) {
-    if (!pictureUnsaved) return;
+    if (!pictureUnsaved && !settingsDirty) return;
     e.preventDefault(); e.returnValue = '';
   });
 
@@ -504,7 +504,7 @@
 
   function openSection(name) {
     var currentPanel = document.querySelector('.admin-section.active');
-    if (pictureUnsaved && currentPanel && currentPanel.getAttribute('data-panel') === 'pictures' && name !== 'pictures' && !confirm('You have unsaved picture changes. Leave this section without saving?')) return false;
+    if (pictureUnsaved && currentPanel && currentPanel.getAttribute('data-panel') === 'pictures' && name !== 'pictures') { if (!confirm('You have unsaved picture changes. Leave this section without saving?')) return false; pictureDirtySlots = {}; pictureUnsaved = false; buildSlots(); }
     document.querySelectorAll('.admin-section').forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-panel') === name); });
     document.querySelectorAll('.nav-item').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-section') === name); });
     var active = document.querySelector('.nav-item[data-section="' + name + '"]');
