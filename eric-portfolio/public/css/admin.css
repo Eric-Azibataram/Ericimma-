@@ -157,3 +157,6 @@
 .testimonial-avatar{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#efe6d5;color:#765b2d;font-weight:800}
 .testimonial-person .who{margin:0}
 @media(max-width:760px){.testimonial-submit-card{grid-template-columns:1fr;gap:18px}.testimonial-submit-form .form-grid{grid-template-columns:1fr}}
+
+.testimonial-submit-form .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.testimonial-submit-form .form-grid .full{grid-column:1/-1}
