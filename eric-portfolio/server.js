@@ -364,6 +364,29 @@ app.post('/api/admin/posts', requireAdmin, async (req, res) => {
   res.status(201).json({ success: true, post });
 });
 
+app.patch('/api/admin/posts/:id', requireAdmin, async (req, res) => {
+  const post = db.posts.find((p) => p.id === req.params.id);
+  if (!post) return res.status(404).json({ error: 'Lesson not found.' });
+  const title = clean(req.body?.title, 150), content = clean(req.body?.content, 8000);
+  const premium = clean(req.body?.premium, 40000);
+  const price = Math.round(Number(req.body?.price) || 0);
+  if (!title || !content) return res.status(400).json({ error: 'Title and content are required.' });
+  if (price < 0 || price > 10_000_000) return res.status(400).json({ error: 'Price must be between 0 and 10,000,000.' });
+  const fileId = clean(req.body?.fileId, 60), fileName = clean(req.body?.fileName, 100);
+  let file = post.file || null;
+  if (fileId) {
+    const st = FILE_ID.test(fileId) ? await storage.stat('private', fileId) : null;
+    if (!st) return res.status(400).json({ error: 'The uploaded attachment was not found. Please upload it again.' });
+    file = { id: fileId, name: safeFileName(fileName, extOf(fileId)), size: st.size };
+  }
+  if (price > 0 && !premium && !file) return res.status(400).json({ error: 'A paid lesson needs paid content: write it in the paid box, or attach a file.' });
+  const oldFileId = post.file?.id;
+  Object.assign(post, { title, content, premium, price, file, updatedAt: new Date().toISOString() });
+  save();
+  if (fileId && oldFileId && oldFileId !== fileId && FILE_ID.test(oldFileId)) storage.remove('private', oldFileId).catch(() => {});
+  res.json({ success: true, post });
+});
+
 app.delete('/api/admin/posts/:id', requireAdmin, (req, res) => {
   const gone = db.posts.find((p) => p.id === req.params.id);
   if (!gone) return res.status(404).json({ error: 'Not found.' });
