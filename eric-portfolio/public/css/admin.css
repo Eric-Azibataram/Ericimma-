@@ -70,3 +70,28 @@
 @media(max-width:760px){.chart-toolbar{justify-content:flex-start;margin-top:10px}.chart-summary{gap:6px}.chart-kpi{padding:9px 8px}.chart-kpi small{font-size:.62rem}.chart-kpi strong{font-size:.86rem}.sales-chart{min-height:190px}.chart-axis-label{font-size:10px}}
 @media(max-width:390px){.chart-summary{grid-template-columns:1fr 1fr}.chart-kpi:first-child{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.range-btn,.lesson-revenue-track i{transition:none}}
+
+
+/* Lesson editor, live preview and content filters */
+.lesson-editor-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.85fr);gap:15px;align-items:start}
+.lesson-editor-grid>.panel{height:100%}
+.lesson-live-preview{position:sticky;top:14px}
+.lesson-preview-card{border:1px solid var(--ad-line);border-radius:13px;overflow:hidden;background:var(--ad-surface-2)}
+.lesson-preview-art{height:115px;display:grid;place-items:center;background:linear-gradient(135deg,#14243a,#304765);color:#e2c68e}
+.lesson-preview-art span{width:47px;height:47px;display:grid;place-items:center;border:1px solid rgba(226,198,142,.6);border-radius:13px;font:700 1.2rem Georgia,serif}
+.lesson-preview-copy{padding:14px}
+.lesson-preview-copy h3{font-size:.95rem;margin:0 0 7px;overflow-wrap:anywhere}
+.lesson-preview-copy p{font-size:.78rem;line-height:1.55;color:var(--ad-muted);margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.lesson-preview-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--ad-line);margin-top:13px;padding-top:11px}
+.lesson-preview-footer span{font-size:.68rem;color:var(--ad-muted);overflow-wrap:anywhere}
+.lesson-preview-footer strong{font-size:.8rem;color:var(--ad-ink);white-space:nowrap}
+.lesson-preview-note{font-size:.7rem;line-height:1.5;margin:12px 0 0}
+.lesson-list-filters{display:flex;align-items:center;gap:8px}
+.lesson-list-filters select{width:auto;min-width:115px;min-height:38px;padding:7px 10px;font-size:.78rem}
+.post-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}
+.attachment-chip{display:inline-flex;max-width:100%;padding:4px 8px;border-radius:7px;background:var(--ad-surface-2);border:1px solid var(--ad-line);font-size:.68rem;color:var(--ad-muted);overflow-wrap:anywhere}
+.status-pill.paid{background:#f4eddf;color:#81622d}.status-pill.free{background:#e9f5ee;color:#286746}
+.status-pill.order-paid{background:#e9f5ee;color:#286746}.status-pill.order-pending{background:#f4eddf;color:#81622d}.status-pill.order-failed{background:#fbeaea;color:#934747}
+.admin-page .row-actions .btn.secondary{background:var(--ad-surface-2);color:var(--ad-ink);border:1px solid var(--ad-line)}
+@media(max-width:900px){.lesson-editor-grid{grid-template-columns:1fr}.lesson-live-preview{position:static}}
+@media(max-width:760px){.lesson-list-filters{width:100%;flex-direction:column;align-items:stretch}.lesson-list-filters select{width:100%}}
