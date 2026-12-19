@@ -7,7 +7,7 @@
   function show(d) { title.textContent = d.title; meta.textContent = fmtDate(d.createdAt) + (d.price > 0 ? ' \u2022 Paid lesson' : ''); document.title = d.title + ' | Eric Azibataram'; }
   try {
     var d = await api('/api/lessons/' + encodeURIComponent(id) + (token ? '?token=' + encodeURIComponent(token) : ''));
-    show(d); body.textContent = d.body;
+    show(d); body.innerHTML = d.body;
     if (d.file) {
       $('#fileInfo').textContent = d.file.name + ' (' + (d.file.size / 1048576).toFixed(1) + ' MB)';
       $('#fileLink').setAttribute('href', '/api/lessons/' + encodeURIComponent(id) + '/file' + (token ? '?token=' + encodeURIComponent(token) : ''));
@@ -16,7 +16,7 @@
   } catch (e) {
     if (e.status === 402) {
       var r = await fetch('/api/lessons/' + encodeURIComponent(id)); var d2 = await r.json();
-      show(d2); body.textContent = d2.preview;
+      show(d2); body.innerHTML = d2.preview;
       $('#buyPrice').textContent = 'A one-time secure payment gives you continued access to the full lesson on this device.' + (d2.file ? ' The lesson also includes a downloadable resource.' : '');
       buy.classList.remove('hidden');
       $('#buyForm').addEventListener('submit', async function (ev) {
