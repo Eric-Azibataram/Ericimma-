@@ -230,3 +230,49 @@ h2.title{font-family:Georgia,'Times New Roman',serif;font-size:clamp(1.65rem,3vw
  .sub-row{flex-direction:column}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* ===== About page and compact selected-work cards ===== */
+.eyebrow{font-size:.7rem;letter-spacing:.17em;font-weight:750;color:#a88745;margin-bottom:14px}
+.about-hero{padding:70px 0 78px!important}
+.about-hero h1{max-width:820px}
+.about-hero p:not(.eyebrow){max-width:700px}
+.about-intro .two-col{grid-template-columns:1.45fr .8fr;gap:64px}
+.about-intro p{line-height:1.85}
+.about-kicker{color:#9a793d}
+.about-visual{position:relative;padding-top:8px}
+.about-visual .avatar{aspect-ratio:4/5;max-height:520px;border-radius:16px;background:linear-gradient(145deg,#182b45,#a88745);font-family:Georgia,serif}
+.about-note{display:flex;align-items:center;gap:12px;background:#fff;padding:16px;border:1px solid var(--line);border-radius:12px;margin:-34px 18px 0;position:relative;box-shadow:0 10px 30px rgba(20,36,61,.1)}
+.about-note-mark{width:40px;height:40px;display:grid;place-items:center;background:var(--navy);color:#fff;border-radius:7px;font-family:Georgia,serif}
+.about-note strong,.about-note span{display:block}
+.about-note div span{font-size:.78rem;color:var(--muted);margin-top:2px}
+.about-skill-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.about-skill-grid .card{padding:22px}
+.about-skill-grid h3{font-size:1.02rem;margin:14px 0 8px}
+.about-skill-grid p,.about-principles p{font-size:.91rem;color:var(--muted);line-height:1.7}
+.about-number{font-family:Georgia,serif;color:#a88745;font-size:1.3rem}
+.about-approach{background:#f0eee8}
+.about-approach .two-col{grid-template-columns:1fr 1.2fr}
+.about-principles{display:grid;gap:18px}
+.about-principles>div{padding:0 0 16px;border-bottom:1px solid #ddd7ca}
+.about-principles strong{color:var(--navy);font-family:Georgia,serif;font-size:1.1rem}
+.about-education{max-width:820px}
+.about-timeline{margin-top:28px}
+.about-timeline li{padding-bottom:8px}
+.about-timeline .muted{line-height:1.7}
+.pf-card{padding:0;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.pf-img,.pf-placeholder{width:100%;aspect-ratio:16/10;display:block;overflow:hidden;background:#e9e5dc}
+.pf-img img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;display:block;transition:transform .45s ease}
+.pf-card:hover .pf-img img{transform:scale(1.035)}
+.pf-placeholder{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#172941,#a88745);color:#f7f3e9}
+.pf-placeholder span{font-family:Georgia,serif;font-size:1.2rem;letter-spacing:.04em}
+.pf-body{padding:17px 18px 19px;display:flex;flex-direction:column;align-items:flex-start;gap:7px;flex:1}
+.pf-category{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;font-weight:750;color:#9a793d}
+.pf-title{font-family:Georgia,serif;font-size:1.12rem;line-height:1.35;color:var(--navy);margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pf-description{font-size:.85rem;line-height:1.55;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pf-link{font-size:.83rem;font-weight:700;color:#8c6e32;text-decoration:none;margin-top:5px}
+.pf-link:hover{text-decoration:underline}
+#portfolio{grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:17px}
+@media(max-width:900px){.about-intro .two-col{grid-template-columns:1fr 1fr;gap:30px}.about-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.about-intro .two-col,.about-approach .two-col{grid-template-columns:1fr}.about-visual{max-width:440px}.about-visual .avatar{aspect-ratio:5/4}.about-skill-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.about-skill-grid{grid-template-columns:1fr}.about-hero{padding:58px 0 64px!important}.about-note{margin-left:10px;margin-right:10px}.pf-body{padding:15px}.pf-title{font-size:1.05rem}}
+@media(prefers-reduced-motion:reduce){.pf-img img{transition:none}}
