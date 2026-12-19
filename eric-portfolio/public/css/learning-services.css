@@ -1,0 +1,25 @@
+/* Lessons and services refinement */
+.learning-intro{max-width:760px;margin:0 auto 34px;text-align:center}
+.learning-intro .eyebrow,.services-intro .eyebrow{color:#a88745}
+.learning-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+.learning-card{height:100%;display:flex;flex-direction:column;gap:12px;padding:24px;background:#fff;border:1px solid #e8e3d9;border-radius:16px;box-shadow:0 8px 26px rgba(20,36,61,.045)}
+.learning-card h2,.learning-card h3{font-family:Georgia,'Times New Roman',serif;color:#14243d;font-size:1.22rem;line-height:1.35}
+.learning-card .learning-meta{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#9a793d;font-weight:700}
+.learning-card .learning-excerpt{color:#697586;font-size:.92rem;line-height:1.7;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.learning-card .btn{align-self:flex-start;margin-top:4px}
+.learning-empty{padding:34px;text-align:center;background:#fff;border:1px dashed #d8d1c4;border-radius:16px;color:#697586}
+.lesson-reading{background:#fff;border:1px solid #e8e3d9;border-radius:16px;padding:clamp(22px,5vw,42px);box-shadow:0 8px 28px rgba(20,36,61,.045)}
+.lesson-reading p{line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.lesson-access{margin-top:22px;background:#f2efe8;border:1px solid #e5dece;border-radius:16px;padding:24px}
+.lesson-access h2{font-family:Georgia,'Times New Roman',serif;color:#14243d;margin-bottom:8px}
+.lesson-access .muted{max-width:620px}
+.services-intro{max-width:760px;margin:0 auto 34px}
+.services-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;align-items:stretch}
+.service-card{height:100%;min-width:0;display:flex;flex-direction:column;gap:10px;padding:24px;background:#fff;border:1px solid #e8e3d9;border-radius:16px;box-shadow:0 8px 26px rgba(20,36,61,.045);transition:transform .2s ease,box-shadow .2s ease}
+.service-card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(20,36,61,.085)}
+.service-card h2,.service-card h3{font-family:Georgia,'Times New Roman',serif;font-size:1.2rem;line-height:1.35;color:#14243d;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.service-card .service-engagement{font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;color:#9a793d;font-weight:750;margin:0}
+.service-card .service-description{font-size:.9rem;line-height:1.7;color:#697586;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.service-card .service-action{margin-top:5px}
+@media(max-width:600px){.learning-card,.service-card{padding:21px}.learning-list,.services-grid{grid-template-columns:1fr;gap:14px}}
+@media(prefers-reduced-motion:reduce){.service-card{transition:none}.service-card:hover{transform:none}}

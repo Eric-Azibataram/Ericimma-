@@ -96,12 +96,13 @@
   if (res) api('/api/posts?limit=3').then(function (posts) {
     res.textContent = '';
     if (!posts.length) { res.appendChild(h('p', { class: 'muted', text: 'Lessons are coming soon. Subscribe below to be the first to know.' })); return; }
+    res.classList.add('services-grid');
     posts.forEach(function (p, i) {
-      var paid = p.price > 0, excerpt = p.content.length > 130 ? p.content.slice(0, 130) + '...' : p.content;
-      var card = h('div', { class: 'card res-card float reveal' }, [
-        h('span', { class: 'badge2' + (paid ? ' paid' : ''), text: paid ? naira(p.price) : 'Free' }),
-        h('h3', { text: p.title }), h('p', { text: excerpt }),
-        h('a', { href: '/lesson?id=' + encodeURIComponent(p.id), text: paid ? 'See what is inside \u2192' : 'Read now \u2192' })
+      var excerpt = (p.content || '').length > 150 ? p.content.slice(0, 150).trim() + '…' : (p.content || '');
+      var card = h('article', { class: 'learning-card reveal' }, [
+        h('span', { class: 'learning-meta', text: 'Learning resource · ' + fmtDate(p.createdAt) }),
+        h('h3', { text: p.title }), h('p', { class: 'learning-excerpt', text: excerpt }),
+        h('a', { href: '/lesson?id=' + encodeURIComponent(p.id), text: 'Explore lesson →' })
       ]);
       card.style.setProperty('--i', i); res.appendChild(card);
     });

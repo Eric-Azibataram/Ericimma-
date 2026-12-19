@@ -17,7 +17,7 @@
     if (e.status === 402) {
       var r = await fetch('/api/lessons/' + encodeURIComponent(id)); var d2 = await r.json();
       show(d2); body.textContent = d2.preview;
-      $('#buyPrice').textContent = 'Price: ' + naira(d2.price) + '. One payment, and the lesson stays unlocked on this device.' + (d2.file ? ' Includes the file: ' + d2.file.name + ' (' + (d2.file.size / 1048576).toFixed(1) + ' MB).' : '');
+      $('#buyPrice').textContent = 'A one-time secure payment gives you continued access to the full lesson on this device.' + (d2.file ? ' The lesson also includes a downloadable resource.' : '');
       buy.classList.remove('hidden');
       $('#buyForm').addEventListener('submit', async function (ev) {
         ev.preventDefault();
