@@ -11,7 +11,7 @@
   function showLogin() { clearInterval(timer); dashView.classList.add('hidden'); loginView.classList.remove('hidden'); }
   function showDash() { loginView.classList.add('hidden'); dashView.classList.remove('hidden'); buildSlots(); load(); clearInterval(timer); timer = setInterval(load, 20000); }
   function cell(text, cls) { return h('td', { class: cls || '', text: text }); }
-  function btn(label, cls, fn) { var b = h('button', { class: 'btn sm ' + (cls || ''), type: 'button', text: label }); b.addEventListener('click', fn); return b; }
+  function btn(label, cls, fn) { var iconOnly = label === 'Delete' || label === 'Remove'; var b = h('button', { class: 'btn sm ' + (cls || '') + (iconOnly ? ' icon-delete' : ''), type: 'button', text: iconOnly ? '×' : label, 'aria-label': iconOnly ? label : label, title: iconOnly ? label : '' }); b.addEventListener('click', fn); return b; }
   function fail(e) { notice(dashMsg, 'err', e.message); }
 
 
@@ -95,7 +95,7 @@
     try {
       var d = await call('/api/admin/data', 'GET');
       var mailStatus = document.getElementById('mailStatus');
-      if (mailStatus) { mailStatus.textContent = d.mail && d.mail.enabled ? 'Configured' : 'Action needed'; mailStatus.style.background = d.mail && d.mail.enabled ? '#e7f5ed' : '#f4eddf'; mailStatus.style.color = d.mail && d.mail.enabled ? '#286746' : '#81622d'; }
+      if (mailStatus) { mailStatus.textContent = d.mail && d.mail.enabled ? 'Configured' : 'Action needed'; mailStatus.style.background = d.mail && d.mail.enabled ? '#e7f5ed' : '#f4eddf'; mailStatus.style.color = d.mail && d.mail.enabled ? '#286746' : '#81622d'; var setup = document.querySelector('.setup-panel'); if (setup) setup.classList.toggle('hidden', !!(d.mail && d.mail.enabled)); }
       renderOverview(d);
       if (d.storageWarning && !storeWarned) { storeWarned = true; notice(dashMsg, 'err', 'WARNING: your bookings and lessons are saved in temporary files and will be erased when the site restarts. Connect Supabase (see the README) or attach a Render disk.'); }
       if (d.mail && d.mail.enabled) mailWarned = false;
@@ -300,5 +300,5 @@
   var originalShowDash = showDash;
   showDash = function(){ originalShowDash(); resetIdle(); };
 
-  api('/api/admin/session').then(function (s) { if (s.authenticated) { csrf = s.csrf; showDash(); } else showLogin(); }).catch(showLogin);
+  var baseNotice = window.notice, toastTimer = null;\n  window.notice = function (box, kind, msg) { baseNotice(box, kind, msg); if (box === dashMsg) { box.classList.add('admin-toast'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { box.classList.add('hidden'); }, 4200); } };\n  api('/api/admin/session').then(function (s) { if (s.authenticated) { csrf = s.csrf; showDash(); } else showLogin(); }).catch(showLogin);
 })();
