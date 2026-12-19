@@ -110,7 +110,7 @@ app.get('/api/posts', (req, res) => {
   const posts = [...db.posts]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit)
-    .map(({ id, title, content, createdAt, price, file }) => ({ id, title, content, createdAt, price: price || 0, hasFile: !!file }));
+    .map(({ id, title, content, createdAt, price, file, image }) => ({ id, title, content, createdAt, price: price || 0, hasFile: !!file, image: image || '' }));
   res.json(posts);
 });
 
@@ -296,7 +296,7 @@ app.get('/api/lessons/:id', (req, res) => {
   const post = db.posts.find((p) => p.id === req.params.id);
   if (!post) return res.status(404).json({ error: 'Lesson not found.' });
   const price = post.price || 0;
-  const base = { id: post.id, title: post.title, createdAt: post.createdAt, price, preview: sanitizeRichText(post.content, 8000), file: post.file ? { name: post.file.name, size: post.file.size } : null };
+  const base = { id: post.id, title: post.title, createdAt: post.createdAt, price, image: post.image || '', preview: sanitizeRichText(post.content, 8000), file: post.file ? { name: post.file.name, size: post.file.size } : null };
   const unlocked = price === 0 || db.orders.some((o) => o.postId === post.id && o.status === 'paid' && sameToken(o.token, req.query.token));
   if (!unlocked) return res.status(402).json({ ...base, locked: true });
   res.json({ ...base, locked: false, body: sanitizeRichText(post.premium ? post.content + '<p></p>' + post.premium : post.content, 48000) });
@@ -361,6 +361,8 @@ app.post('/api/admin/test-email', requireAdmin, async (req, res) => {
 });
 app.post('/api/admin/logout', requireAdmin, (req, res) => { sessions.destroy(req, res); res.json({ success: true }); });
 
+async function resolveLessonImage(rawImage) { const raw = clean(rawImage, 600); if (!raw) return ''; if (!/^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp|gif)$/.test(raw)) throw new Error('Please upload a valid lesson image.'); if (!(await storage.stat('uploads', path.basename(raw)))) throw new Error('The uploaded lesson image was not found. Please choose it again.'); return raw; }
+
 function sanitizeRichText(value, max) {
   let html = clean(value, max).replace(/<!--[\s\S]*?-->/g, '');
   html = html.replace(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|video|audio)[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
@@ -387,6 +389,7 @@ app.post('/api/admin/posts', requireAdmin, async (req, res) => {
   if (!title || !content) return res.status(400).json({ error: 'Title and content are required.' });
   if (price < 0 || price > 10_000_000) return res.status(400).json({ error: 'Price must be between 0 and 10,000,000.' });
   const fileId = clean(req.body?.fileId, 60), fileName = clean(req.body?.fileName, 100);
+  const image = await resolveLessonImage(req.body?.image);
   let file = null;
   if (fileId) {
     const st = FILE_ID.test(fileId) ? await storage.stat('private', fileId) : null;
@@ -394,7 +397,7 @@ app.post('/api/admin/posts', requireAdmin, async (req, res) => {
     file = { id: fileId, name: safeFileName(fileName, extOf(fileId)), size: st.size };
   }
   if (price > 0 && !premium && !file) return res.status(400).json({ error: 'A paid lesson needs paid content: write it in the paid box, or attach a file.' });
-  const post = { id: crypto.randomUUID(), title, content, premium, price, file, createdAt: new Date().toISOString() };
+  const post = { id: crypto.randomUUID(), title, content, premium, price, file, image, createdAt: new Date().toISOString() };
   db.posts.unshift(post); save();
   res.status(201).json({ success: true, post });
 });
@@ -408,6 +411,7 @@ app.patch('/api/admin/posts/:id', requireAdmin, async (req, res) => {
   if (!title || !content) return res.status(400).json({ error: 'Title and content are required.' });
   if (price < 0 || price > 10_000_000) return res.status(400).json({ error: 'Price must be between 0 and 10,000,000.' });
   const fileId = clean(req.body?.fileId, 60), fileName = clean(req.body?.fileName, 100);
+  const image = req.body?.image ? await resolveLessonImage(req.body.image) : (post.image || '');
   let file = post.file || null;
   if (fileId) {
     const st = FILE_ID.test(fileId) ? await storage.stat('private', fileId) : null;
@@ -416,7 +420,7 @@ app.patch('/api/admin/posts/:id', requireAdmin, async (req, res) => {
   }
   if (price > 0 && !premium && !file) return res.status(400).json({ error: 'A paid lesson needs paid content: write it in the paid box, or attach a file.' });
   const oldFileId = post.file?.id;
-  Object.assign(post, { title, content, premium, price, file, updatedAt: new Date().toISOString() });
+  Object.assign(post, { title, content, premium, price, file, image, updatedAt: new Date().toISOString() });
   save();
   if (fileId && oldFileId && oldFileId !== fileId && FILE_ID.test(oldFileId)) storage.remove('private', oldFileId).catch(() => {});
   res.json({ success: true, post });
