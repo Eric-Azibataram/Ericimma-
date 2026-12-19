@@ -75,34 +75,97 @@
   function uploadBlob(blob) {
     return uploadRequest('/api/admin/upload', { 'Content-Type': 'image/jpeg', 'X-CSRF-Token': csrf }, blob, 'Uploading image…');
   }
+  var pictureUnsaved = false;
   function buildSlots() {
     var wrap = $('#picSlots'); wrap.textContent = '';
     api('/api/images').then(function (imgs) {
       SLOTS.forEach(function (sl) {
-        var cur = imgs[sl.id], file = h('input', { type: 'file', accept: 'image/*' }), link = h('input', { type: 'url', placeholder: 'https://... (optional link instead)', maxlength: '600' });
-        var alt = h('input', { maxlength: '150', placeholder: 'Short description of the picture', value: cur && cur.alt ? cur.alt : '' });
-        var save = h('button', { class: 'btn sm', type: 'button', text: 'Save picture' });
-        var rm = h('button', { class: 'btn sm danger', type: 'button', text: 'Remove' });
+        var cur = imgs[sl.id], file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', 'aria-label': 'Choose ' + sl.label });
+        var link = h('input', { type: 'url', placeholder: 'Paste an HTTPS image link instead', maxlength: '600' });
+        var alt = h('input', { maxlength: '150', placeholder: 'Describe the picture for accessibility', value: cur && cur.alt ? cur.alt : '' });
+        var preview = h('img', { class: 'picture-preview-image', src: cur && cur.src ? cur.src : '', alt: cur && cur.alt ? cur.alt : '' });
+        var previewWrap = h('div', { class: 'picture-preview-wrap' }, cur && cur.src ? [preview] : [h('div', { class: 'picture-placeholder' }, [h('span', { text: 'EA' }), h('small', { text: 'No image saved' })])]);
+        var status = h('span', { class: 'picture-save-state saved', text: cur && cur.src ? 'Saved' : 'Not set' });
+        var save = h('button', { class: 'btn sm', type: 'button', text: 'Save picture', disabled: true });
+        var rm = h('button', { class: 'btn sm secondary', type: 'button', text: 'Remove picture', disabled: !(cur && cur.src) });
+        var objectUrl = '';
+        var dirty = false;
+        function markDirty() {
+          dirty = true; pictureUnsaved = true;
+          status.textContent = 'Unsaved changes'; status.className = 'picture-save-state unsaved';
+          save.disabled = false;
+        }
+        function setPreview(src) {
+          previewWrap.textContent = '';
+          if (src) {
+            preview = h('img', { class: 'picture-preview-image', src: src, alt: alt.value || sl.label });
+            previewWrap.appendChild(preview);
+          } else {
+            previewWrap.appendChild(h('div', { class: 'picture-placeholder' }, [h('span', { text: 'EA' }), h('small', { text: 'No image selected' })]));
+          }
+        }
+        file.addEventListener('change', function () {
+          var selected = file.files && file.files[0];
+          if (!selected) return;
+          if (!/^image\/(jpeg|png|webp|gif)$/.test(selected.type)) { file.value = ''; fail(new Error('Choose a JPG, PNG, WebP or GIF image.')); return; }
+          if (selected.size > 20 * 1024 * 1024) { file.value = ''; fail(new Error('Choose an image smaller than 20 MB. It will be compressed before upload.')); return; }
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          objectUrl = URL.createObjectURL(selected); setPreview(objectUrl); link.value = ''; markDirty();
+        });
+        var zone = h('label', { class: 'picture-dropzone' }, [
+          h('span', { class: 'upload-symbol', text: '↑' }),
+          h('strong', { text: 'Drop an image here or tap to browse' }),
+          h('small', { text: 'JPG, PNG, WebP or GIF · compressed before upload' }),
+          file
+        ]);
+        zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('drag-active'); });
+        zone.addEventListener('dragleave', function () { zone.classList.remove('drag-active'); });
+        zone.addEventListener('drop', function (e) {
+          e.preventDefault(); zone.classList.remove('drag-active');
+          var dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (!dropped) return;
+          try { var transfer = new DataTransfer(); transfer.items.add(dropped); file.files = transfer.files; file.dispatchEvent(new Event('change')); }
+          catch (err) { fail(new Error('Please tap the upload area to choose your image.')); }
+        });
+        link.addEventListener('input', function () { if (link.value.trim()) { file.value = ''; if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; } setPreview(link.value.trim()); } markDirty(); });
+        alt.addEventListener('input', function () { if (preview && preview.tagName === 'IMG') preview.alt = alt.value; markDirty(); });
         save.addEventListener('click', async function () {
-          save.disabled = true;
+          save.disabled = true; status.textContent = 'Saving…'; status.className = 'picture-save-state saving';
           try {
             var src = link.value.trim();
-            if (file.files[0]) src = (await uploadBlob(await shrink(file.files[0]))).src;
-            if (!src) throw new Error('Choose a picture or paste a link first.');
+            if (file.files[0]) {
+              var compressed = await shrink(file.files[0]);
+              if (compressed.size > 6 * 1024 * 1024) throw new Error('This image is still too large after compression. Please choose another image.');
+              src = (await uploadBlob(compressed)).src;
+            }
+            if (!src) throw new Error('Choose an image or paste an HTTPS image link first.');
             await call('/api/admin/images/' + sl.id, 'PUT', { src: src, alt: alt.value });
-            notice(dashMsg, 'ok', 'Picture saved. Refresh your site to see it.'); buildSlots();
-          } catch (e) { fail(e); }
-          save.disabled = false;
+            dirty = false; pictureUnsaved = false;
+            notice(dashMsg, 'ok', 'Picture saved successfully.');
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            buildSlots();
+          } catch (e) { status.textContent = 'Not saved'; status.className = 'picture-save-state unsaved'; save.disabled = false; fail(e); }
         });
-        rm.addEventListener('click', function () { if (confirm('Remove this picture from your website?')) call('/api/admin/images/' + sl.id, 'DELETE').then(buildSlots).catch(fail); });
-        var kids = [h('strong', { text: sl.label }), h('p', { class: 'muted', text: sl.help })];
-        if (cur && cur.src) kids.push(h('img', { src: cur.src, alt: '' }));
-        kids.push(h('div', { class: 'stack' }, [h('div', {}, [h('label', { text: 'Upload from phone or computer' }), file]), h('div', {}, [h('label', { text: 'Or picture link' }), link]),
-          h('div', {}, [h('label', { text: 'Description' }), alt]), h('div', { class: 'row-actions' }, cur && cur.src ? [save, rm] : [save])]));
-        wrap.appendChild(h('div', { class: 'pic-row' }, kids));
+        rm.addEventListener('click', function () {
+          if (!cur || !cur.src || !confirm('Remove this picture from your website?')) return;
+          rm.disabled = true;
+          call('/api/admin/images/' + sl.id, 'DELETE').then(function () { pictureUnsaved = false; notice(dashMsg, 'ok', 'Picture removed.'); buildSlots(); }).catch(function (e) { rm.disabled = false; fail(e); });
+        });
+        var card = h('article', { class: 'picture-manager-card' }, [
+          h('div', { class: 'picture-card-heading' }, [h('div', {}, [h('strong', { text: sl.label }), h('p', { class: 'muted', text: sl.help })]), status]),
+          previewWrap, zone,
+          h('div', { class: 'picture-link-field' }, [h('label', { text: 'Or use an image link' }), link]),
+          h('div', { class: 'picture-alt-field' }, [h('label', { text: 'Image description' }), alt]),
+          h('div', { class: 'row-actions picture-actions' }, [save, rm])
+        ]);
+        wrap.appendChild(card);
       });
-    }).catch(function () {});
+    }).catch(function (e) { fail(e); });
   }
+  window.addEventListener('beforeunload', function (e) {
+    if (!pictureUnsaved) return;
+    e.preventDefault(); e.returnValue = '';
+  });
 
   function who(b) {
     var kids = [h('strong', { text: b.name }), h('br'), (/^[\w.+\-]+@[\w.\-]+$/.test(b.email) ? h('a', { href: 'mailto:' + b.email, text: b.email }) : h('span', { text: b.email }))];
