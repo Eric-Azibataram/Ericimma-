@@ -129,4 +129,24 @@
     } catch (err) { notice(message, 'err', err.message); }
     submit.disabled = false;
   });
+
+  var featuredBox = document.getElementById('featuredProjectsGrid'), featuredSection = document.getElementById('featuredProjects');
+  if (featuredBox) api('/api/portfolio').then(function (projects) {
+    var featured = projects.filter(function (p) { return p.featured === true; }).sort(function (a,b) { return (Number(a.displayOrder) || 999) - (Number(b.displayOrder) || 999); }).slice(0,3);
+    featuredBox.textContent = '';
+    if (!featured.length) { featuredSection.classList.add('hidden'); return; }
+    featured.forEach(function (p, i) {
+      var image = p.image ? h('img', { src: p.image, alt: p.title + ' project preview', loading: 'lazy' }) : h('div', { class: 'featured-project-placeholder', text: p.title });
+      var status = h('span', { class: 'project-status ' + (p.status === 'in_progress' ? 'in-progress' : 'completed'), text: p.status === 'in_progress' ? 'In Progress' : 'Completed' });
+      var body = h('div', { class: 'featured-project-copy' }, [
+        h('div', { class: 'featured-project-meta' }, [h('span', { class: 'featured-project-category', text: p.category || 'Selected project' }), status]),
+        h('h3', { text: p.title || 'Featured project' }), h('p', { text: p.description || '' }),
+        (p.techStack || []).length ? h('div', { class: 'featured-tech-tags' }, p.techStack.map(function (tag) { return h('span', { text: tag }); })) : h('span', {}),
+        p.link ? h('a', { class: 'btn', href: p.link, target: '_blank', rel: 'noopener noreferrer', text: 'View project ↗' }) : h('span', { class: 'muted', text: 'Project link coming soon' })
+      ]);
+      var card = h('article', { class: 'featured-project-card reveal' }, [h('div', { class: 'featured-project-media' }, [image]), body]);
+      card.style.setProperty('--i', i); featuredBox.appendChild(card);
+    });
+    featuredSection.classList.remove('hidden'); watchReveal();
+  }).catch(function () { if (featuredSection) featuredSection.classList.add('hidden'); });
 })();
