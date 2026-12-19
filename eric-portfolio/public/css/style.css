@@ -6,8 +6,10 @@ img{max-width:100%}
 .container{max-width:1080px;margin:0 auto;padding:0 20px}
 .site-header{background:var(--white);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50}
 .site-header .container{display:flex;align-items:center;justify-content:space-between;height:64px}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--navy);text-decoration:none;font-size:1.15rem}
-.logo b{background:var(--blue);color:#fff;border-radius:6px;padding:2px 9px}
+.logo{display:flex;align-items:center;gap:11px;font-weight:750;color:var(--navy);text-decoration:none;font-size:1.08rem;letter-spacing:-.025em;line-height:1.15;white-space:nowrap}
+.logo-mark{display:block;width:42px;height:42px;flex:0 0 42px;border-radius:11px;box-shadow:0 3px 10px rgba(7,26,51,.16)}
+.logo .brand-suffix{display:block;color:#a87927;font-size:.84em;font-weight:650;letter-spacing:.015em;margin-top:2px}
+@media(max-width:420px){.logo{font-size:.94rem;gap:8px}.logo-mark{width:37px;height:37px;flex-basis:37px;border-radius:10px}}
 .nav-links{display:flex;gap:6px;list-style:none;align-items:center}
 .nav-links a{display:block;padding:8px 14px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:500}
 .nav-links a:hover{background:var(--bg)}
