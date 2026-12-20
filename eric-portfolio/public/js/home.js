@@ -80,10 +80,29 @@
     }
     // testimonials
     if (site.testimonials && site.testimonials.length) {
-      var tb = document.getElementById('testimonials'); tb.textContent = '';
+      var tb = document.getElementById('testimonials'); tb.textContent = ''; tb.classList.add('testimonial-list');
       site.testimonials.forEach(function (t, i) {
-        var who = h('div', { class: 'who', text: t.name }, t.role ? [h('small', { text: t.role })] : []);
-        var extras = []; if (t.rating) extras.push(h('div', { class: 'testimonial-stars', text: '★'.repeat(Math.max(1, Math.min(5, Number(t.rating))) ) })); if (t.project) extras.push(h('small', { class: 'testimonial-project', text: t.project })); var avatar = h('span', { class: 'testimonial-avatar', text: String(t.name || '?').trim().charAt(0).toUpperCase() }); var c = h('div', { class: 'card quote float reveal' }, extras.concat([h('p', { class: 'q', text: '\u201C' + t.quote + '\u201D' }), h('div', { class: 'testimonial-person' }, [avatar, who])]));
+        var who = h('div', { class: 'who', text: t.name || 'Client' }, t.role ? [h('small', { text: t.role })] : []);
+        var extras = [];
+        if (t.rating) extras.push(h('div', { class: 'testimonial-stars', text: '★'.repeat(Math.max(1, Math.min(5, Number(t.rating)))), 'aria-label': String(t.rating) + ' out of 5 stars' }));
+        if (t.project) extras.push(h('span', { class: 'testimonial-project', text: t.project }));
+        var avatar = t.image ? h('img', { class: 'testimonial-avatar testimonial-client-photo', src: t.image, alt: 'Photo of ' + (t.name || 'client'), loading: 'lazy' }) : h('span', { class: 'testimonial-avatar', text: String(t.name || '?').trim().charAt(0).toUpperCase(), 'aria-hidden': 'true' });
+        var quote = h('p', { class: 'q', text: t.quote || '' });
+        var person = h('div', { class: 'testimonial-person' }, [avatar, who]);
+        var c = h('article', { class: 'card quote testimonial-card reveal' }, [
+          h('div', { class: 'testimonial-card-top' }, extras),
+          quote,
+          h('div', { class: 'testimonial-card-footer' }, [person])
+        ]);
+        if ((t.quote || '').length > 190) {
+          var more = h('button', { class: 'testimonial-more', type: 'button', text: 'Read full review', 'aria-expanded': 'false' });
+          more.addEventListener('click', function () {
+            var expanded = c.classList.toggle('is-expanded');
+            more.textContent = expanded ? 'Show less' : 'Read full review';
+            more.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          });
+          c.appendChild(more);
+        }
         c.style.setProperty('--i', i); tb.appendChild(c);
       });
       document.getElementById('testiBlock').classList.remove('hidden'); watchReveal();

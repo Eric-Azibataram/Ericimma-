@@ -408,24 +408,60 @@
       .then(function () { settingsDirty = false; scheduleDirty = false; $('#settingsStickySave').classList.add('hidden'); notice(dashMsg, 'ok', 'Settings saved successfully.'); })
       .catch(fail);
   });
+  var currentTestimonialImage = '', testimonialPhotoObjectUrl = '';
+  function setTestimonialPhotoPreview(src, label) {
+    var preview = $('#tPhotoPreview'); if (!preview) return;
+    preview.textContent = '';
+    if (src) preview.appendChild(h('img', { src: src, alt: 'Client photograph preview' }));
+    else preview.appendChild(h('span', { text: label || 'No client photograph selected' }));
+  }
+  function uploadTestimonialPhoto(file) {
+    return uploadRequest('/api/admin/upload', { 'Content-Type': file.type, 'X-CSRF-Token': csrf }, file, 'Uploading client photograph…');
+  }
+  $('#tPhoto').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (testimonialPhotoObjectUrl) URL.revokeObjectURL(testimonialPhotoObjectUrl);
+    testimonialPhotoObjectUrl = '';
+    if (!file) { setTestimonialPhotoPreview(currentTestimonialImage, currentTestimonialImage ? 'Current client photograph' : 'No client photograph selected'); return; }
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 6 * 1024 * 1024) {
+      this.value = ''; $('#tPhotoStatus').textContent = 'Choose a JPG, PNG, WebP or GIF image no larger than 6 MB.';
+      setTestimonialPhotoPreview(currentTestimonialImage, 'No client photograph selected'); return;
+    }
+    testimonialPhotoObjectUrl = URL.createObjectURL(file);
+    setTestimonialPhotoPreview(testimonialPhotoObjectUrl);
+    $('#tPhotoStatus').textContent = 'Photograph selected. It will upload when you save the testimonial.';
+    $('#tPhotoRemove').checked = false;
+  });
+  $('#tPhotoRemove').addEventListener('change', function () {
+    if (this.checked) { $('#tPhoto').value = ''; setTestimonialPhotoPreview('', 'Photograph will be removed when saved.'); }
+    else setTestimonialPhotoPreview(currentTestimonialImage, currentTestimonialImage ? 'Current client photograph' : 'No client photograph selected');
+  });
   function editTestimonial(t) {
     openSection('testimonials');
     $('#tEditId').value = t.id; $('#tQuote').value = t.quote || ''; $('#tName').value = t.name || '';
     $('#tRole').value = t.role || ''; $('#tProject').value = t.project || ''; $('#tRating').value = String(t.rating || 5);
-    $('#tFeatured').checked = t.featured !== false;
+    $('#tFeatured').checked = t.featured !== false; currentTestimonialImage = t.image || ''; $('#tPhoto').value = ''; $('#tPhotoRemove').checked = false; setTestimonialPhotoPreview(currentTestimonialImage, currentTestimonialImage ? 'Current client photograph' : 'No client photograph selected'); $('#tPhotoStatus').textContent = currentTestimonialImage ? 'Current photograph saved. Choose another to replace it.' : 'Optional · JPG, PNG, WebP or GIF · up to 6 MB.';
     $('#tstSubmitBtn').textContent = 'Save testimonial'; $('#tstCancelEdit').classList.remove('hidden');
     window.scrollTo(0, 0);
   }
   function resetTestimonialForm() {
-    $('#tstForm').reset(); $('#tEditId').value = ''; $('#tRating').value = '5'; $('#tFeatured').checked = true;
+    $('#tstForm').reset(); $('#tEditId').value = ''; $('#tRating').value = '5'; $('#tFeatured').checked = true; currentTestimonialImage = ''; if (testimonialPhotoObjectUrl) URL.revokeObjectURL(testimonialPhotoObjectUrl); testimonialPhotoObjectUrl = ''; setTestimonialPhotoPreview('', 'No client photograph selected'); $('#tPhotoStatus').textContent = 'Optional · JPG, PNG, WebP or GIF · up to 6 MB. Use a photo you have permission to publish.';
     $('#tstSubmitBtn').textContent = 'Add testimonial'; $('#tstCancelEdit').classList.add('hidden');
   }
   $('#tstCancelEdit').addEventListener('click', resetTestimonialForm);
   $('#tstForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var id = $('#tEditId').value, payload = { quote: $('#tQuote').value, name: $('#tName').value, role: $('#tRole').value, project: $('#tProject').value, rating: $('#tRating').value, featured: $('#tFeatured').checked };
-    call(id ? '/api/admin/testimonials/' + id : '/api/admin/testimonials', id ? 'PATCH' : 'POST', payload)
-      .then(function () { resetTestimonialForm(); notice(dashMsg, 'ok', id ? 'Testimonial updated.' : 'Testimonial added.'); load(); }).catch(fail);
+    var id = $('#tEditId').value, file = $('#tPhoto').files && $('#tPhoto').files[0];
+    var payload = { quote: $('#tQuote').value, name: $('#tName').value, role: $('#tRole').value, project: $('#tProject').value, rating: $('#tRating').value, featured: $('#tFeatured').checked };
+    var saveTestimonial = function () {
+      if ($('#tPhotoRemove').checked) payload.image = '';
+      else if (file) return uploadTestimonialPhoto(file).then(function (uploaded) { payload.image = uploaded.src; return call(id ? '/api/admin/testimonials/' + id : '/api/admin/testimonials', id ? 'PATCH' : 'POST', payload); });
+      else if (currentTestimonialImage) payload.image = currentTestimonialImage;
+      return call(id ? '/api/admin/testimonials/' + id : '/api/admin/testimonials', id ? 'PATCH' : 'POST', payload);
+    };
+    $('#tstSubmitBtn').disabled = true;
+    saveTestimonial().then(function () { resetTestimonialForm(); notice(dashMsg, 'ok', id ? 'Testimonial updated.' : 'Testimonial added.'); load(); })
+      .catch(fail).finally(function () { $('#tstSubmitBtn').disabled = false; });
   });
   $('#svcForm').addEventListener('submit', function (e) {
     e.preventDefault();
