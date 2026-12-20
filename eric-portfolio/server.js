@@ -349,15 +349,18 @@ function requireAdmin(req, res, next) {
 }
 
 app.post('/api/admin/test-email', requireAdmin, async (req, res) => {
+  // Prefer the configured transactional mailer (Resend, or legacy Brevo) for a real provider test.
+  if (mailer.enabled) {
+    const r = await mailer.send({ to: mailer.owner, subject: 'Test email from your website', text: 'If you can read this, booking and sales emails are working.' });
+    if (!r.ok) return res.status(502).json({ error: mailer.provider + ' refused it: ' + r.error });
+    return res.json({ success: true, provider: mailer.provider, to: mailer.owner });
+  }
   if (formspree.enabled) {
     const f = await formspree.send({ _subject: 'Test message from your website', name: 'Website test', email: 'test@example.com', message: 'If you can read this, booking alerts are working.' });
     if (!f.ok) return res.status(502).json({ error: 'Formspree refused it: ' + f.error + '. In Formspree, open your form settings and turn off reCAPTCHA and "Restrict to domain".' });
     return res.json({ success: true, to: 'the inbox linked to your Formspree form' });
   }
-  if (!mailer.enabled) return res.status(400).json({ error: 'Email is not set up yet. Add FORMSPREE_URL (or BREVO_API_KEY and MAIL_FROM) in your hosting settings.' });
-  const r = await mailer.send({ to: mailer.owner, subject: 'Test email from your website', text: 'If you can read this, booking and sales emails are working.' });
-  if (!r.ok) return res.status(502).json({ error: 'Brevo refused it: ' + r.error });
-  res.json({ success: true, to: mailer.owner });
+  return res.status(400).json({ error: 'Email is not set up yet. Add RESEND_API_KEY and MAIL_FROM in your hosting settings.' });
 });
 app.post('/api/admin/logout', requireAdmin, (req, res) => { sessions.destroy(req, res); res.json({ success: true }); });
 
