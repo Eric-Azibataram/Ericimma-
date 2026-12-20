@@ -57,3 +57,5 @@
   .testimonial-card p.q{font-size:.91rem;line-height:1.65;-webkit-line-clamp:3}
 }
 @media(prefers-reduced-motion:reduce){.testimonial-card{transition:none}.testimonial-card:hover{transform:none}}
+
+.testimonial-client-photo{display:block;object-fit:cover;flex:0 0 42px;width:42px;height:42px;border-radius:50%;border:2px solid #eee6d7;box-shadow:0 2px 8px rgba(13,35,62,.12)}
