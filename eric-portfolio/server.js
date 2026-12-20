@@ -214,7 +214,7 @@ app.get('/api/site', (req, res) => {
     stats: (st.stats || []).filter((x) => x && x.value && x.label),
     hours: String(st.hours || '').split('\n').map((l) => l.trim()).filter(Boolean),
     phone: st.phone || '', email: st.email || '', whatsapp: WHATSAPP,
-    testimonials: (db.testimonials || []).filter((t) => t.status !== 'pending' && t.status !== 'rejected' && t.featured !== false).map(({ id, quote, name, role, project, rating }) => ({ id, quote, name, role, project, rating }))
+    testimonials: (db.testimonials || []).filter((t) => t.status !== 'pending' && t.status !== 'rejected' && t.featured !== false).map(({ id, quote, name, role, project, rating, image }) => ({ id, quote, name, role, project, rating, image: image || '' }))
   });
 });
 
@@ -497,15 +497,16 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   if (hours.split('\n').length > 7) return res.status(400).json({ error: 'Availability can have at most 7 days.' });
   db.settings = { stats, hours, phone, email }; save(); res.json({ success: true });
 });
-app.post('/api/admin/testimonials', requireAdmin, (req, res) => {
-  const quote = clean(req.body?.quote, 600), name = clean(req.body?.name, 60), role = clean(req.body?.role, 60);
+app.post('/api/admin/testimonials', requireAdmin, async (req, res) => {
+  const quote = clean(req.body?.quote, 600), name = clean(req.body?.name, 60), role = clean(req.body?.role, 80);
   if (quote.length < 10 || !name) return res.status(400).json({ error: 'Add the testimonial text (10+ characters) and the name of the person.' });
   if (db.testimonials.length >= 30) return res.status(400).json({ error: 'You already have 30 testimonials. Delete one first.' });
   const project = clean(req.body?.project, 100), rating = Math.min(5, Math.max(1, Math.round(Number(req.body?.rating) || 5)));
-  db.testimonials.unshift({ id: crypto.randomUUID(), quote, name, role, project, rating, status: 'approved', featured: req.body?.featured !== false, createdAt: new Date().toISOString() });
+  let image = ''; try { image = await resolvePortfolioImage(req.body?.image || ''); } catch (err) { return res.status(400).json({ error: err.message }); }
+  db.testimonials.unshift({ id: crypto.randomUUID(), quote, name, role, project, rating, image, status: 'approved', featured: req.body?.featured !== false, createdAt: new Date().toISOString() });
   save(); res.status(201).json({ success: true });
 });
-app.patch('/api/admin/testimonials/:id', requireAdmin, (req, res) => {
+app.patch('/api/admin/testimonials/:id', requireAdmin, async (req, res) => {
   const item = db.testimonials.find((t) => t.id === req.params.id);
   if (!item) return res.status(404).json({ error: 'Testimonial not found.' });
   const b = req.body || {};
@@ -519,6 +520,7 @@ app.patch('/api/admin/testimonials/:id', requireAdmin, (req, res) => {
   if (b.project !== undefined) item.project = clean(b.project, 100);
   if (b.quote !== undefined) { const v = clean(b.quote, 600); if (v.length < 10) return res.status(400).json({ error: 'Feedback must contain at least 10 characters.' }); item.quote = v; }
   if (b.rating !== undefined) { const v = Math.round(Number(b.rating)); if (!Number.isFinite(v) || v < 1 || v > 5) return res.status(400).json({ error: 'Choose a rating from 1 to 5.' }); item.rating = v; }
+  if (b.image !== undefined) { try { item.image = await resolvePortfolioImage(b.image || ''); } catch (err) { return res.status(400).json({ error: err.message }); } }
   item.updatedAt = new Date().toISOString(); save(); res.json({ success: true, testimonial: item });
 });
 
