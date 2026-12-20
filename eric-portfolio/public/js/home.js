@@ -86,7 +86,7 @@
         var extras = [];
         if (t.rating) extras.push(h('div', { class: 'testimonial-stars', text: '★'.repeat(Math.max(1, Math.min(5, Number(t.rating)))), 'aria-label': String(t.rating) + ' out of 5 stars' }));
         if (t.project) extras.push(h('span', { class: 'testimonial-project', text: t.project }));
-        var avatar = h('span', { class: 'testimonial-avatar', text: String(t.name || '?').trim().charAt(0).toUpperCase(), 'aria-hidden': 'true' });
+        var avatar = t.image ? h('img', { class: 'testimonial-avatar testimonial-client-photo', src: t.image, alt: 'Photo of ' + (t.name || 'client'), loading: 'lazy' }) : h('span', { class: 'testimonial-avatar', text: String(t.name || '?').trim().charAt(0).toUpperCase(), 'aria-hidden': 'true' });
         var quote = h('p', { class: 'q', text: t.quote || '' });
         var person = h('div', { class: 'testimonial-person' }, [avatar, who]);
         var c = h('article', { class: 'card quote testimonial-card reveal' }, [
