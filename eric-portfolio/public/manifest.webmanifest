@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Eric Azibataram Consultancy",
+  "short_name": "Eric Consultancy",
+  "description": "Strategic digital solutions for businesses, brands and individuals.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#071a33",
+  "theme_color": "#071a33",
+  "icons": [
+    { "src": "/images/ea-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

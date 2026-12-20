@@ -1,6 +1,35 @@
 (function () {
   'use strict';
   document.documentElement.classList.add('js'); // lets animations start hidden only when scripts work
+  // Installable consultancy app (PWA). Keep private/admin and paid lesson routes out of offline caches.
+  if (location.pathname.indexOf('/admin') !== 0) {
+    if (!document.querySelector('link[rel="manifest"]')) {
+      var manifestLink = document.createElement('link'); manifestLink.rel = 'manifest'; manifestLink.href = '/manifest.webmanifest'; document.head.appendChild(manifestLink);
+    }
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+    }
+    var installPromptEvent = null, installKey = 'ea-consultancy-install-dismissed-v1';
+    var installStyle = document.createElement('link'); installStyle.rel = 'stylesheet'; installStyle.href = '/css/pwa.css'; document.head.appendChild(installStyle);
+    function showInstallBanner() {
+      if (!installPromptEvent || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+      try { if (localStorage.getItem(installKey) === '1') return; } catch (e) {}
+      if (document.getElementById('pwaInstallBanner')) return;
+      var banner = document.createElement('aside'); banner.id = 'pwaInstallBanner'; banner.className = 'pwa-install-banner'; banner.setAttribute('aria-label', 'Install this website as an app');
+      var copy = document.createElement('div'); copy.className = 'pwa-install-copy';
+      var heading = document.createElement('strong'); heading.textContent = 'Install Eric Azibataram Consultancy';
+      var detail = document.createElement('span'); detail.textContent = 'Add the app to your home screen for quick access.';
+      copy.appendChild(heading); copy.appendChild(detail);
+      var actions = document.createElement('div'); actions.className = 'pwa-install-actions';
+      var install = document.createElement('button'); install.type = 'button'; install.className = 'pwa-install-button'; install.textContent = 'Install';
+      install.addEventListener('click', async function () { if (!installPromptEvent) return; installPromptEvent.prompt(); try { await installPromptEvent.userChoice; } catch (e) {} installPromptEvent = null; banner.remove(); });
+      var later = document.createElement('button'); later.type = 'button'; later.className = 'pwa-install-dismiss'; later.textContent = 'Not now';
+      later.addEventListener('click', function () { try { localStorage.setItem(installKey, '1'); } catch (e) {} banner.remove(); });
+      actions.appendChild(install); actions.appendChild(later); banner.appendChild(copy); banner.appendChild(actions); document.body.appendChild(banner);
+    }
+    window.addEventListener('beforeinstallprompt', function (event) { event.preventDefault(); installPromptEvent = event; showInstallBanner(); });
+    window.addEventListener('appinstalled', function () { installPromptEvent = null; var banner = document.getElementById('pwaInstallBanner'); if (banner) banner.remove(); });
+  }
   // Mobile menu
   var btn = document.getElementById('menuBtn'), links = document.getElementById('navLinks');
   if (btn && links) {
