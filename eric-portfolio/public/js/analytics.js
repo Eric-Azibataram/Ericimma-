@@ -24,7 +24,7 @@ function SectionTitle({ eyebrow, title, note }) {
   );
 }
 
-function ReportList({ title, eyebrow, items, labelMap, empty }) {
+function ReportList({ title, eyebrow, items, labelMap = {}, empty }) {
   const max = Math.max(1, ...items.map((item) => item.views));
   return h('section', { className: 'panel analytics-report-panel' },
     h(SectionTitle, { eyebrow, title }),
