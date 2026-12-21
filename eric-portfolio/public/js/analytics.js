@@ -63,6 +63,11 @@ function AnalyticsApp() {
   }
 
   useEffect(() => { loadReport(); }, [from, to]);
+  useEffect(() => {
+    const refresh = () => loadReport();
+    window.addEventListener('analytics-refresh', refresh);
+    return () => window.removeEventListener('analytics-refresh', refresh);
+  }, [from, to]);
 
   function chooseRange(value) {
     const end = new Date();
@@ -158,7 +163,8 @@ function AnalyticsApp() {
 
 const rootElement = document.getElementById('analyticsRoot');
 function mountAnalytics() {
-  if (!rootElement || window.__analyticsMounted) return;
+  if (!rootElement) return;
+  if (window.__analyticsMounted) { window.dispatchEvent(new Event('analytics-refresh')); return; }
   fetch('/api/admin/session', { credentials: 'same-origin' })
     .then((response) => response.json())
     .then((session) => {
