@@ -157,11 +157,19 @@ function AnalyticsApp() {
 }
 
 const rootElement = document.getElementById('analyticsRoot');
-if (rootElement) {
+function mountAnalytics() {
+  if (!rootElement || window.__analyticsMounted) return;
   fetch('/api/admin/session', { credentials: 'same-origin' })
     .then((response) => response.json())
     .then((session) => {
-      if (session.authenticated) { createRoot(rootElement).render(h(AnalyticsApp)); window.__analyticsMounted = true; }
+      if (session.authenticated && !window.__analyticsMounted) {
+        createRoot(rootElement).render(h(AnalyticsApp));
+        window.__analyticsMounted = true;
+      }
     })
     .catch(() => {});
+}
+if (rootElement) {
+  window.addEventListener('owner-dashboard-ready', mountAnalytics);
+  mountAnalytics();
 }
