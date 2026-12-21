@@ -8,6 +8,11 @@ function createAnalyticsRouter({ express, sessions, analytics, requireAdmin }) {
   const router = express.Router();
   const salt = crypto.randomBytes(32);
   const hits = new Map();
+  if (analytics.enabled) {
+    const cleanOldEvents = () => analytics.prune().catch((error) => console.error('Analytics retention cleanup failed:', error.message));
+    cleanOldEvents();
+    setInterval(cleanOldEvents, 24 * 60 * 60 * 1000).unref();
+  }
   setInterval(() => {
     const now = Date.now();
     for (const [key, hit] of hits) if (hit.reset <= now) hits.delete(key);
