@@ -114,7 +114,7 @@
   }
 
   // First-party, privacy-conscious page-view tracking. Owner pages are intentionally excluded.
-  if (!document.body.classList.contains('admin-page') && location.pathname.indexOf('/admin') !== 0) {
+  if (!document.body.classList.contains('admin-page') && location.pathname.indexOf('/admin') !== 0 && navigator.doNotTrack !== '1') {
     try {
       var analyticsVisitorId = localStorage.getItem('ea_analytics_visitor_v1');
       if (!analyticsVisitorId) {
