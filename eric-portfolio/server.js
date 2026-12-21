@@ -10,10 +10,13 @@ const { createStorage } = require('./lib/storage');
 const { normalizeImageLink } = require('./lib/images');
 const { cspFor } = require('./lib/csp');
 const { createMailer } = require('./lib/mailer');
+const { createAnalytics } = require('./lib/analytics');
+const { createAnalyticsRouter } = require('./lib/analytics-routes');
 const { ALLOWED_FILES, FILE_ID, extOf, sniffFile, safeFileName } = require('./lib/files');
 const mailer = createMailer();
 const { createFormspree } = require('./lib/formspree');
 const formspree = createFormspree();
+const analytics = createAnalytics();
 
 const PROD = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 3000;
@@ -53,6 +56,7 @@ const sessions = createSessions({ secret: loadSecret(), secure: PROD });
 const app = express();
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+else if (PROD) app.set('trust proxy', 1); // Render sits behind one trusted proxy; needed for correct visitor IP-based geolocation.
 
 app.use((req, res, next) => {
   res.set({
@@ -102,7 +106,7 @@ const apiLimiter = rateLimit({ name: 'api', windowMs: 60_000, max: 120 });
 const formLimiter = rateLimit({ name: 'form', windowMs: 10 * 60_000, max: 8, message: 'Too many submissions. Please wait a few minutes and try again.' });
 const testimonialLimiter = rateLimit({ name: 'testimonial', windowMs: 10 * 60_000, max: 5, message: 'Too many feedback submissions. Please wait a few minutes and try again.' });
 const loginLimiter = rateLimit({ name: 'login', windowMs: 15 * 60_000, max: 5, message: 'Too many login attempts. Try again in 15 minutes.' });
-app.use('/api', apiLimiter);
+app.use('/api', (req, res, next) => req.path === '/analytics/track' ? next() : apiLimiter(req, res, next));
 
 /* ---------- Public API ---------- */
 app.get('/api/posts', (req, res) => {
@@ -347,6 +351,9 @@ function requireAdmin(req, res, next) {
   req.session = s;
   next();
 }
+
+// Isolated first-party analytics API; public tracking uses a one-way IP-hash limiter.
+app.use('/api', createAnalyticsRouter({ express, sessions, analytics, requireAdmin }));
 
 app.post('/api/admin/test-email', requireAdmin, async (req, res) => {
   // Prefer the configured transactional mailer (Resend, or legacy Brevo) for a real provider test.

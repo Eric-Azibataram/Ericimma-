@@ -113,6 +113,51 @@
     }).catch(function () {});
   }
 
+  // First-party, privacy-conscious page-view tracking. Owner pages are intentionally excluded.
+  if (!document.body.classList.contains('admin-page') && location.pathname.indexOf('/admin') !== 0 && navigator.doNotTrack !== '1') {
+    try {
+      var analyticsVisitorId = localStorage.getItem('ea_analytics_visitor_v1');
+      if (!analyticsVisitorId) {
+        analyticsVisitorId = window.crypto && window.crypto.randomUUID
+          ? window.crypto.randomUUID()
+          : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+              var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+            });
+        localStorage.setItem('ea_analytics_visitor_v1', analyticsVisitorId);
+      }
+      var analyticsPage = location.pathname || '/';
+      var analyticsEventId = window.crypto && window.crypto.randomUUID
+        ? window.crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+          });
+      fetch('/api/analytics/track', {
+        method: 'POST', credentials: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ page: analyticsPage, visitorId: analyticsVisitorId, eventId: analyticsEventId, referrer: (function () {
+          try {
+            var saved = sessionStorage.getItem('ea_analytics_entry_referrer') || '';
+            var savedAt = Number(sessionStorage.getItem('ea_analytics_entry_time') || 0);
+            var current = document.referrer ? new URL(document.referrer) : null;
+            var currentHost = current ? current.hostname.toLowerCase() : '';
+            var ownHost = location.hostname.toLowerCase();
+            var isInternal = currentHost && (currentHost === ownHost || currentHost.endsWith('.' + ownHost));
+            if (current && !isInternal) {
+              saved = current.origin;
+              sessionStorage.setItem('ea_analytics_entry_referrer', saved);
+              sessionStorage.setItem('ea_analytics_entry_time', String(Date.now()));
+              return saved;
+            }
+            if (saved && Date.now() - savedAt < 30 * 60 * 1000) return saved;
+            sessionStorage.removeItem('ea_analytics_entry_referrer');
+            sessionStorage.removeItem('ea_analytics_entry_time');
+          } catch (e) {}
+          return '';
+        })() })
+      }).catch(function () {});
+    } catch (e) { /* Tracking is optional and must never interrupt the website. */ }
+  }
+
   // Footer subscribe form (present on every public page)
   var sub = document.getElementById('subscribeForm');
   if (sub) sub.addEventListener('submit', async function (e) {

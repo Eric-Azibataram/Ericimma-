@@ -10,7 +10,7 @@
     });
   }
   function showLogin() { clearInterval(timer); dashView.classList.add('hidden'); loginView.classList.remove('hidden'); }
-  function showDash() { loginView.classList.add('hidden'); dashView.classList.remove('hidden'); buildSlots(); load(); clearInterval(timer); timer = setInterval(load, 20000); }
+  function showDash() { loginView.classList.add('hidden'); dashView.classList.remove('hidden'); buildSlots(); load(); window.dispatchEvent(new Event('owner-dashboard-ready')); clearInterval(timer); timer = setInterval(load, 20000); }
   function cell(text, cls) { return h('td', { class: cls || '', text: text }); }
   function btn(label, cls, fn) { var iconOnly = label === 'Delete' || label === 'Remove'; var b = h('button', { class: 'btn sm ' + (cls || '') + (iconOnly ? ' icon-delete' : ''), type: 'button', text: iconOnly ? '×' : label, 'aria-label': iconOnly ? label : label, title: iconOnly ? label : '' }); b.addEventListener('click', fn); return b; }
   function fail(e) { notice(dashMsg, 'err', e.message); }
