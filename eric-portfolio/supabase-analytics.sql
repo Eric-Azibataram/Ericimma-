@@ -1,7 +1,5 @@
 -- First-party website analytics for Eric Azibataram Consultancy
 -- Run once in Supabase SQL Editor. This is separate from public.site_data.
-create extension if not exists pgcrypto;
-
 create table if not exists public.website_analytics (
   event_id uuid primary key,
   visitor_id uuid not null,
