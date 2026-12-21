@@ -125,7 +125,7 @@
             });
         localStorage.setItem('ea_analytics_visitor_v1', analyticsVisitorId);
       }
-      var analyticsPage = location.pathname.replace(/\\/$/, '') || '/';
+      var analyticsPage = location.pathname || '/';
       var analyticsEventId = window.crypto && window.crypto.randomUUID
         ? window.crypto.randomUUID()
         : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
