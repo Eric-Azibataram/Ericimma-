@@ -30,6 +30,14 @@ function createAnalytics(env = process.env) {
     });
   }
 
+  async function prune() {
+    if (!enabled) return;
+    const cutoff = new Date(Date.now() - 365 * 86400000).toISOString();
+    await request('/rest/v1/website_analytics?visited_at=lt.' + encodeURIComponent(cutoff), {
+      method: 'DELETE', headers: { Prefer: 'return=minimal' }
+    });
+  }
+
   async function read(from, to) {
     const fields = 'event_id,visitor_id,visited_at,page,traffic_source,referrer_host,device_type,country,city';
     const rows = [];
@@ -46,7 +54,7 @@ function createAnalytics(env = process.env) {
     return rows;
   }
 
-  return { enabled, insert, read };
+  return { enabled, insert, read, prune };
 }
 
 function safePage(raw) {
