@@ -111,27 +111,32 @@ function summarize(rows, previousRows, from, to, offset = 0) {
     if (day) { day.pageViews += 1; day._ids.add(r.visitor_id); }
   });
   days.forEach((d) => { d.visitors = d._ids.size; delete d._ids; });
-  const group = (key) => {
+  const group = (key, metric = 'views') => {
     const map = new Map();
     rows.forEach((r) => {
       const label = (r[key] || (key === 'country' ? 'Unknown' : key === 'city' ? 'Unknown' : 'Other')).trim();
-      map.set(label, (map.get(label) || 0) + 1);
+      if (!map.has(label)) map.set(label, { views: 0, visitors: new Set() });
+      const entry = map.get(label);
+      entry.views += 1;
+      entry.visitors.add(r.visitor_id);
     });
-    return [...map.entries()].map(([name, views]) => ({ name, views })).sort((a,b) => b.views-a.views).slice(0, 12);
+    return [...map.entries()].map(([name, counts]) => ({ name, views: metric === 'visitors' ? counts.visitors.size : counts.views }))
+      .sort((a,b) => b.views-a.views).slice(0, 12);
   };
   const cities = new Map();
   rows.forEach((r) => {
     const label = [r.city, r.country].filter(Boolean).join(', ') || 'Unknown';
-    cities.set(label, (cities.get(label) || 0) + 1);
+    if (!cities.has(label)) cities.set(label, new Set());
+    cities.get(label).add(r.visitor_id);
   });
   return {
     summary: { visitors: current.visitors, pageViews: current.pageViews, visitorsChange: pct(current.visitors, previous.visitors), pageViewsChange: pct(current.pageViews, previous.pageViews), previousVisitors: previous.visitors, previousPageViews: previous.pageViews },
     timeline: days.map(({date,visitors,pageViews}) => ({date,visitors,pageViews})),
-    sources: group('traffic_source'),
+    sources: group('traffic_source', 'visitors'),
     pages: group('page'),
-    countries: group('country'),
-    cities: [...cities.entries()].map(([name,views])=>({name,views})).sort((a,b)=>b.views-a.views).slice(0,12),
-    devices: group('device_type')
+    countries: group('country', 'visitors'),
+    cities: [...cities.entries()].map(([name,ids])=>({name,views:ids.size})).sort((a,b)=>b.views-a.views).slice(0,12),
+    devices: group('device_type', 'visitors')
   };
 }
 
