@@ -113,6 +113,32 @@
     }).catch(function () {});
   }
 
+  // First-party, privacy-conscious page-view tracking. Owner pages are intentionally excluded.
+  if (!document.body.classList.contains('admin-page') && location.pathname.indexOf('/admin') !== 0) {
+    try {
+      var analyticsVisitorId = localStorage.getItem('ea_analytics_visitor_v1');
+      if (!analyticsVisitorId) {
+        analyticsVisitorId = window.crypto && window.crypto.randomUUID
+          ? window.crypto.randomUUID()
+          : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+              var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+            });
+        localStorage.setItem('ea_analytics_visitor_v1', analyticsVisitorId);
+      }
+      var analyticsPage = location.pathname.replace(/\\/$/, '') || '/';
+      var analyticsEventId = window.crypto && window.crypto.randomUUID
+        ? window.crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+          });
+      fetch('/api/analytics/track', {
+        method: 'POST', credentials: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ page: analyticsPage, visitorId: analyticsVisitorId, eventId: analyticsEventId, referrer: document.referrer || '' })
+      }).catch(function () {});
+    } catch (e) { /* Tracking is optional and must never interrupt the website. */ }
+  }
+
   // Footer subscribe form (present on every public page)
   var sub = document.getElementById('subscribeForm');
   if (sub) sub.addEventListener('submit', async function (e) {
