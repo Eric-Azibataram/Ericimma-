@@ -90,7 +90,7 @@ function AnalyticsApp() {
     { label: 'Unique visitors', value: data.summary.visitors, change: data.summary.visitorsChange, icon: '◉' },
     { label: 'Page views', value: data.summary.pageViews, change: data.summary.pageViewsChange, icon: '▤' }
   ];
-  const hasData = !loading && !error && (data.summary.pageViews || 0) > 0;
+  const hasData = !loading && !error && ((data.summary.pageViews || 0) > 0 || (data.summary.previousPageViews || 0) > 0);
 
   return h('div', { className: 'analytics-app' },
     h('div', { className: 'section-intro analytics-intro' },
