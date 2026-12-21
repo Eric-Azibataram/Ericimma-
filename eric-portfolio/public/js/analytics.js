@@ -161,7 +161,7 @@ if (rootElement) {
   fetch('/api/admin/session', { credentials: 'same-origin' })
     .then((response) => response.json())
     .then((session) => {
-      if (session.authenticated) createRoot(rootElement).render(h(AnalyticsApp));
+      if (session.authenticated) { createRoot(rootElement).render(h(AnalyticsApp)); window.__analyticsMounted = true; }
     })
     .catch(() => {});
 }
