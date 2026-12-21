@@ -56,6 +56,7 @@ const sessions = createSessions({ secret: loadSecret(), secure: PROD });
 const app = express();
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+else if (PROD) app.set('trust proxy', 1); // Render sits behind one trusted proxy; needed for correct visitor IP-based geolocation.
 
 app.use((req, res, next) => {
   res.set({
