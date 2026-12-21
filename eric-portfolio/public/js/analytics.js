@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'https://esm.sh/react@18.3.1';
-import { createRoot } from 'https://esm.sh/react-dom@18.3.1/client?external=react';
+import { createRoot } from 'https://esm.sh/react-dom@18.3.1/client?deps=react@18.3.1';
 import {
   ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend
-} from 'https://esm.sh/recharts@2.15.4?external=react';
+} from 'https://esm.sh/recharts@2.15.4?deps=react@18.3.1';
 
 const h = React.createElement;
 const number = (value) => new Intl.NumberFormat().format(Number(value || 0));
