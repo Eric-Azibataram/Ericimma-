@@ -64,12 +64,14 @@ function createAnalyticsRouter({ express, sessions, analytics, requireAdmin }) {
   function dateRange(query) {
     const fromText = String(query.from || ''), toText = String(query.to || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fromText) || !/^\d{4}-\d{2}-\d{2}$/.test(toText)) return null;
-    const from = new Date(fromText + 'T00:00:00.000Z');
-    const to = new Date(toText + 'T00:00:00.000Z');
+    const offset = Number(query.tzOffset || 0);
+    if (!Number.isInteger(offset) || Math.abs(offset) > 840) return null;
+    const from = new Date(Date.parse(fromText + 'T00:00:00.000Z') + offset * 60000);
+    const to = new Date(Date.parse(toText + 'T00:00:00.000Z') + offset * 60000);
     if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || to < from) return null;
     to.setUTCDate(to.getUTCDate() + 1);
     if (to - from > 366 * 86400000) return null;
-    return { from: from.toISOString(), to: to.toISOString(), start: from, end: to };
+    return { from: from.toISOString(), to: to.toISOString(), start: from, end: to, offset };
   }
 
   router.post('/analytics/track', rateLimitHashedIp, async (req, res) => {
@@ -115,7 +117,7 @@ function createAnalyticsRouter({ express, sessions, analytics, requireAdmin }) {
         analytics.read(range.from, range.to),
         analytics.read(previousStart.toISOString(), range.from)
       ]);
-      res.json(summarize(rows, previousRows, range.from, range.to));
+      res.json(summarize(rows, previousRows, range.from, range.to, range.offset));
     } catch (error) {
       console.error('Owner analytics report failed:', error.message);
       res.status(503).json({ error: 'Could not load analytics right now. Please try again.' });
