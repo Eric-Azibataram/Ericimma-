@@ -53,7 +53,7 @@ function AnalyticsApp() {
   async function loadReport() {
     setLoading(true); setError('');
     try {
-      const query = new URLSearchParams({ from, to });
+      const query = new URLSearchParams({ from, to, tzOffset: String(new Date().getTimezoneOffset()) });
       const response = await fetch('/api/admin/analytics?' + query.toString(), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Could not load website analytics.');
@@ -79,7 +79,7 @@ function AnalyticsApp() {
     setPreset('custom'); setCustomOpen(false); loadReport();
   }
 
-  const exportUrl = useMemo(() => '/api/admin/analytics.csv?' + new URLSearchParams({ from, to }).toString(), [from, to]);
+  const exportUrl = useMemo(() => '/api/admin/analytics.csv?' + new URLSearchParams({ from, to, tzOffset: String(new Date().getTimezoneOffset()) }).toString(), [from, to]);
   const data = report || { summary: {}, timeline: [], sources: [], pages: [], countries: [], cities: [], devices: [] };
   const cards = [
     { label: 'Unique visitors', value: data.summary.visitors, change: data.summary.visitorsChange, icon: '◉' },
