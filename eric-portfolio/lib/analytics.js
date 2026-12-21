@@ -91,7 +91,7 @@ function isObviousBot(agent) {
   return /(bot|crawler|spider|slurp|headless|preview|facebookexternalhit|whatsapp|telegrambot|discordbot|twitterbot|linkedinbot|google-inspectiontool|lighthouse|pagespeed)/i.test(String(agent || ''));
 }
 
-function summarize(rows, previousRows, from, to) {
+function summarize(rows, previousRows, from, to, offset = 0) {
   const count = (items) => ({
     visitors: new Set(items.map((r) => r.visitor_id)).size,
     pageViews: items.length
@@ -99,14 +99,15 @@ function summarize(rows, previousRows, from, to) {
   const current = count(rows), previous = count(previousRows);
   const pct = (now, before) => before ? Math.round(((now - before) / before) * 100) : null;
   const days = [];
-  const start = new Date(from), end = new Date(to);
+  const start = new Date(new Date(from).getTime() - offset * 60000), end = new Date(new Date(to).getTime() - offset * 60000);
   for (let d = new Date(start); d < end; d.setUTCDate(d.getUTCDate() + 1)) {
     const key = d.toISOString().slice(0, 10);
     days.push({ date: key, visitors: 0, pageViews: 0, _ids: new Set() });
   }
   const dayMap = new Map(days.map((d) => [d.date, d]));
   rows.forEach((r) => {
-    const day = dayMap.get(String(r.visited_at).slice(0, 10));
+    const localDay = new Date(new Date(r.visited_at).getTime() - offset * 60000).toISOString().slice(0, 10);
+    const day = dayMap.get(localDay);
     if (day) { day.pageViews += 1; day._ids.add(r.visitor_id); }
   });
   days.forEach((d) => { d.visitors = d._ids.size; delete d._ids; });
