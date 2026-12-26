@@ -311,3 +311,105 @@ h2.title{font-family:Georgia,'Times New Roman',serif;font-size:clamp(1.65rem,3vw
 .about-gallery-photo .managed-image-caption{padding:9px 10px;background:#fff;color:var(--muted);font-size:.75rem;line-height:1.45}
 @media(max-width:760px){.about-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.about-gallery-photo>img{height:145px}}
 @media(max-width:420px){.about-gallery{gap:8px}.about-gallery-photo>img{height:125px}}
+
+
+/* ==========================================================
+   ERIC AZIBATARAM CONSULTANCY — SITE-WIDE UI UPGRADE
+   Presentation-only layer: preserves existing routes, forms,
+   booking flows, Supabase integrations and admin functionality.
+   ========================================================== */
+:root{
+  --ea-forest:#1e493c;
+  --ea-forest-deep:#16382f;
+  --ea-gold:#b99a60;
+  --ea-gold-soft:#f1eadb;
+  --ea-ink:#202c3b;
+  --ea-paper:#fbfaf7;
+  --ea-border:#e9e4da;
+  --ea-shadow:0 16px 42px rgba(20,36,61,.075);
+}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{font-family:Inter,'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;letter-spacing:-.008em}
+::selection{background:#e7dcc4;color:#17263c}
+a{transition:color .2s ease,background .2s ease}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(185,154,96,.65);outline-offset:3px}
+.site-header{box-shadow:0 5px 22px rgba(17,31,49,.045);border-bottom-color:rgba(185,154,96,.2)}
+.site-header .container{height:72px}
+.logo{gap:10px;font-size:1.02rem}
+.logo-mark{width:44px;height:44px;flex-basis:44px;border-radius:12px}
+.nav-links{gap:4px}
+.nav-links a{padding:9px 13px;font-weight:600;font-size:.9rem;transition:background .2s ease,color .2s ease,transform .2s ease}
+.nav-links a:hover{background:#f4f1e9;color:var(--ea-forest);transform:translateY(-1px)}
+.nav-links a[aria-current=page]{background:#f1ede4;color:var(--ea-forest)}
+.nav-links a.cta{background:var(--ea-forest);color:#fff;padding:11px 17px;border-radius:999px;box-shadow:0 5px 14px rgba(30,73,60,.16)}
+.nav-links a.cta:hover{background:var(--ea-forest-deep);transform:translateY(-2px)}
+.menu-btn{border-color:#ddd5c6;background:#fff;color:var(--ea-forest);width:44px;height:42px}
+.hero{position:relative}
+.hero:not(.hero-globe){background:linear-gradient(118deg,#14243d 0%,#1e493c 100%)}
+.hero.small{padding:72px 0 78px}
+.hero h1{letter-spacing:-.035em}
+.hero p{line-height:1.85}
+.hero .btn{border-radius:999px;box-shadow:0 8px 20px rgba(0,0,0,.13)}
+.btn{border-radius:999px;padding:13px 23px;font-weight:700;letter-spacing:.005em;transition:transform .2s ease,box-shadow .2s ease,background .2s ease}
+.btn:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(20,36,61,.16)}
+.btn.light{background:#f0e5ca;color:#17263c}
+.btn.ghost{background:rgba(255,255,255,.06);backdrop-filter:blur(6px)}
+section.block{padding:76px 0}
+h2.title{letter-spacing:-.025em;line-height:1.2}
+.lead{font-size:1.02rem;line-height:1.85}
+.card,.stat-card,.learning-card,.service-card,.testimonial-card{box-shadow:0 10px 30px rgba(20,36,61,.045);transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease}
+.card:hover,.stat-card:hover,.learning-card:hover,.service-card:hover{transform:translateY(-4px);box-shadow:var(--ea-shadow);border-color:#d8c9a8}
+.card h3,.service-card h2,.service-card h3,.learning-card h2,.learning-card h3{letter-spacing:-.018em}
+.grid{align-items:stretch}
+.audience-card{border-radius:18px;box-shadow:0 10px 28px rgba(20,36,61,.045)}
+.audience-card:hover{box-shadow:var(--ea-shadow)}
+.contact-band{background:linear-gradient(120deg,#173a32 0%,#1e493c 58%,#294d49 100%);box-shadow:0 18px 42px rgba(22,56,47,.15)}
+.contact-band .btn{background:#f0e5ca;color:#17263c}
+.site-footer{background:linear-gradient(145deg,#101e33 0%,#16382f 100%);padding-top:54px}
+.site-footer h4{letter-spacing:.01em}
+.site-footer a{text-decoration:none}
+.site-footer a:hover{color:#e5cf9f;text-decoration:underline;text-underline-offset:3px}
+.copy{border-color:rgba(255,255,255,.18);color:#aebbd0}
+input,select,textarea{border-color:#d9d6ce;border-radius:11px;background:#fff;transition:border-color .2s ease,box-shadow .2s ease}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ea-gold);box-shadow:0 0 0 4px rgba(185,154,96,.14)}
+label{color:#26364a}
+.notice{border-radius:12px}
+.banner{box-shadow:0 14px 38px rgba(13,35,62,.12)}
+.pf-card{border-radius:16px;box-shadow:0 10px 28px rgba(20,36,61,.06)}
+.pf-body{gap:9px}
+.pf-link:hover{color:var(--ea-forest)}
+.tag,.chip{transition:background .2s ease,color .2s ease,border-color .2s ease}
+.chip.on{background:var(--ea-forest);border-color:var(--ea-forest)}
+.wa{box-shadow:0 8px 24px rgba(0,0,0,.2);transition:transform .2s ease}
+.wa:hover{transform:translateY(-3px)}
+/* Quiet entrance motion; existing reveal logic remains in control. */
+@keyframes ea-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.hero .eyebrow{animation:ea-rise .65s both}
+.hero h1{animation:ea-rise .75s .08s both}
+.hero p{animation:ea-rise .75s .16s both}
+.hero .btn{animation:ea-rise .75s .24s both}
+@media(max-width:900px){
+  .site-header .container{height:68px}
+  .nav-links{top:68px;padding:14px 20px 20px;gap:5px}
+  .nav-links a{border-radius:10px}
+  .nav-links a.cta{text-align:center;margin-top:5px}
+}
+@media(max-width:600px){
+  html{scroll-padding-top:76px}
+  .site-header .container{height:64px}
+  .nav-links{top:64px}
+  section.block{padding:54px 0}
+  .hero{padding:72px 0 82px}
+  .hero.small{padding:56px 0 62px}
+  .hero h1{font-size:clamp(2rem,9vw,2.5rem)}
+  .hero .btn{margin:5px 4px 0 0}
+  .lead{font-size:.96rem}
+  .card,.learning-card,.service-card{border-radius:14px}
+  .contact-band{border-radius:15px}
+  .site-footer{padding-top:42px}
+  .wa{right:14px;bottom:14px;padding:11px 15px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
