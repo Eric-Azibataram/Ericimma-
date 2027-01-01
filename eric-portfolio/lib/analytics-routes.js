@@ -30,13 +30,6 @@ function createAnalyticsRouter({ express, sessions, analytics, requireAdmin }) {
   }
 
   const validUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
-  function publicIp(value) {
-    const ip = String(value || '').replace(/^::ffff:/, '');
-    if (net.isIP(ip) === 4) return !/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(ip);
-    if (net.isIP(ip) === 6) return !/^::1$|^fc|^fd|^fe80:/i.test(ip);
-    return false;
-  }
-
   async function visitorLocation(req) {
     const countryHeader = req.get('cf-ipcountry') || req.get('x-vercel-ip-country') || req.get('x-country-code');
     const cityHeader = req.get('x-vercel-ip-city') || req.get('x-geo-city');
