@@ -113,17 +113,21 @@
     }).catch(function () {});
   }
 
-  // First-party, privacy-conscious page-view tracking. Owner pages are intentionally excluded.
-  if (!document.body.classList.contains('admin-page') && location.pathname.indexOf('/admin') !== 0 && navigator.doNotTrack !== '1') {
+  // First-party page-view tracking. Respect common Do Not Track signals and expire browser IDs after 12 months.
+  var doNotTrack = navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.msDoNotTrack === '1';
+  if (!document.body.classList.contains('admin-page') && location.pathname.indexOf('/admin') !== 0 && !doNotTrack) {
     try {
       var analyticsVisitorId = localStorage.getItem('ea_analytics_visitor_v1');
-      if (!analyticsVisitorId) {
+      var analyticsVisitorCreated = Number(localStorage.getItem('ea_analytics_visitor_created_v1') || 0);
+      var analyticsIdExpired = !Number.isFinite(analyticsVisitorCreated) || !analyticsVisitorCreated || Date.now() - analyticsVisitorCreated > 365 * 24 * 60 * 60 * 1000;
+      if (!analyticsVisitorId || analyticsIdExpired) {
         analyticsVisitorId = window.crypto && window.crypto.randomUUID
           ? window.crypto.randomUUID()
           : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
               var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
             });
         localStorage.setItem('ea_analytics_visitor_v1', analyticsVisitorId);
+        localStorage.setItem('ea_analytics_visitor_created_v1', String(Date.now()));
       }
       var analyticsPage = location.pathname || '/';
       var analyticsEventId = window.crypto && window.crypto.randomUUID

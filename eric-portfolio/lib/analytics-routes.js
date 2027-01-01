@@ -57,7 +57,7 @@ function createAnalyticsRouter({ express, sessions, analytics, requireAdmin }) {
   router.post('/analytics/track', rateLimitHashedIp, async (req, res) => {
     try {
       if (!analytics.enabled) return res.status(503).json({ accepted: false });
-      if (sessions.read(req)) return res.status(204).end();
+      if (req.get('dnt') === '1' || sessions.read(req)) return res.status(204).end();
       const agent = req.get('user-agent') || '';
       if (isObviousBot(agent)) return res.status(204).end();
       const page = safePage(req.body && req.body.page);
