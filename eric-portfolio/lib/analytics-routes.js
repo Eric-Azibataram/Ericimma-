@@ -1,7 +1,6 @@
 'use strict';
 
 const crypto = require('crypto');
-const net = require('net');
 const { safePage, sourceFromReferrer, deviceFromAgent, isObviousBot, summarize, csvCell } = require('./analytics');
 
 function createAnalyticsRouter({ express, sessions, analytics, requireAdmin }) {
@@ -44,21 +43,9 @@ function createAnalyticsRouter({ express, sessions, analytics, requireAdmin }) {
     if (countryHeader && countryHeader !== 'XX' && countryHeader !== 'T1') {
       return { country: String(countryHeader).slice(0, 80), city: String(cityHeader || '').slice(0, 100) || null };
     }
-    // The address is used only for this server-side lookup. It is never written to analytics storage or logs.
-    const ip = String(req.ip || req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    if (!publicIp(ip)) return { country: null, city: null };
-    try {
-      const response = await fetch('https://ipwho.is/' + encodeURIComponent(ip), {
-        signal: AbortSignal.timeout(1800), headers: { Accept: 'application/json' }
-      });
-      if (!response.ok) return { country: null, city: null };
-      const data = await response.json();
-      if (!data.success) return { country: null, city: null };
-      return {
-        country: String(data.country || '').slice(0, 80) || null,
-        city: String(data.city || '').slice(0, 100) || null
-      };
-    } catch { return { country: null, city: null }; }
+    // Do not forward visitor IP addresses to an external geolocation provider.
+    // Location is recorded only when the hosting platform supplies coarse location headers.
+    return { country: null, city: null };
   }
 
   function dateRange(query) {
