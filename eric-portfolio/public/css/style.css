@@ -462,3 +462,9 @@ html{scroll-behavior:smooth}
  html{scroll-behavior:auto}
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+
+/* Clear, accessible consent acknowledgements on public forms. */
+.privacy-consent{display:flex;align-items:flex-start;gap:.65rem;margin:.8rem 0 1rem;font-size:.9rem;line-height:1.55;color:var(--muted,#aab4c8)}
+.privacy-consent input{flex:0 0 auto;width:1.05rem;height:1.05rem;margin-top:.2rem;accent-color:var(--green,#23845b)}
+.privacy-consent a{color:inherit;text-decoration:underline;text-underline-offset:3px}

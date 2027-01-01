@@ -152,6 +152,7 @@ const serviceNames = () => [...db.services.map((x) => x.name), 'Something else']
 app.post('/api/book', formLimiter, (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ success: true }); // honeypot: bots fill this, humans never see it
+  if (b.privacyConsent !== true) return res.status(400).json({ error: 'Please read and accept the Privacy Policy before sending your consultation request.' });
   const name = clean(b.name, 100), email = clean(b.email, 254).toLowerCase();
   const service = clean(b.service, 60), details = clean(b.details, 2000);
   const preferredDate = /^\d{4}-\d{2}-\d{2}$/.test(b.preferredDate || '') ? b.preferredDate : '';
@@ -162,7 +163,7 @@ app.post('/api/book', formLimiter, (req, res) => {
   if (!serviceNames().includes(service)) return res.status(400).json({ error: 'Please choose a service.' });
   if (details.length < 10) return res.status(400).json({ error: 'Please tell me a little more (at least 10 characters).' });
   if (db.bookings.length >= 5000) return res.status(503).json({ error: 'Bookings are temporarily closed.' });
-  const booking = { id: crypto.randomUUID(), name, email, phone, service, preferredDate, details, status: 'new', createdAt: new Date().toISOString() };
+  const booking = { id: crypto.randomUUID(), name, email, phone, service, preferredDate, details, privacyConsentAt: new Date().toISOString(), status: 'new', createdAt: new Date().toISOString() };
   db.bookings.push(booking);
   save();
   notifyBooking(booking); // email you + the customer (does not delay the reply)
@@ -172,11 +173,12 @@ app.post('/api/book', formLimiter, (req, res) => {
 app.post('/api/subscribe', formLimiter, (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ success: true });
+  if (b.consent !== true) return res.status(400).json({ error: 'Please confirm that you want to receive email updates.' });
   const email = clean(b.email, 254).toLowerCase();
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Please enter a valid email address.' });
   if (db.subscribers.length >= 20000) return res.status(503).json({ error: 'Subscriptions are temporarily closed.' });
   if (!db.subscribers.some((s) => s.email === email)) {
-    db.subscribers.push({ id: crypto.randomUUID(), email, createdAt: new Date().toISOString() });
+    db.subscribers.push({ id: crypto.randomUUID(), email, consentAt: new Date().toISOString(), createdAt: new Date().toISOString() });
     save();
   }
   res.status(201).json({ success: true, message: "You're subscribed!" }); // same reply either way: no email enumeration
