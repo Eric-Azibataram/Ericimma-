@@ -165,7 +165,7 @@
     var box = document.getElementById('subMsg'), b = sub.querySelector('button');
     b.disabled = true;
     try {
-      var d = await api('/api/subscribe', { method: 'POST', body: { email: sub.email.value, website: sub.website.value } });
+      var d = await api('/api/subscribe', { method: 'POST', body: { email: sub.email.value, consent: sub.consent.checked, website: sub.website.value } });
       sub.reset(); notice(box, 'ok', d.message || 'Subscribed!');
     } catch (err) { notice(box, 'err', err.message); }
     b.disabled = false;
