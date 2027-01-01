@@ -675,8 +675,27 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Something went wrong.' });
 });
 
+function pruneOldConsultationEnquiries() {
+  // Keep enquiries for 24 months from submission; preserve legacy records with invalid/missing dates for manual review.
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - 24);
+  const before = db.bookings.length;
+  db.bookings = db.bookings.filter((booking) => {
+    const created = Date.parse(booking.createdAt || '');
+    return !Number.isFinite(created) || created >= cutoff.getTime();
+  });
+  if (db.bookings.length !== before) {
+    save();
+    console.log(`Consultation retention: removed ${before - db.bookings.length} enquiry record(s) older than 24 months.`);
+  }
+}
+
 store.ready
-  .then(() => (remote ? remote.ensureBucket() : null))
+  .then(() => {
+    pruneOldConsultationEnquiries();
+    setInterval(pruneOldConsultationEnquiries, 24 * 60 * 60 * 1000).unref();
+    return remote ? remote.ensureBucket() : null;
+  })
   .then(() => app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT} (${PROD ? 'production' : 'development'})`)))
   .catch((e) => { console.error('FATAL: could not load your saved data, so the site is not starting (this protects your data):', e.message); process.exit(1); });
 // Render stops the old copy when you redeploy: save any last changes first.
