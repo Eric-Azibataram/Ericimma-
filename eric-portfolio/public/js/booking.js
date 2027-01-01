@@ -17,7 +17,7 @@
     try {
       var data = await api('/api/book', { method: 'POST', body: {
         name: form.name.value, email: form.email.value, phone: form.phone.value, service: form.service.value,
-        preferredDate: form.preferredDate.value, details: form.details.value, website: form.website.value } });
+        preferredDate: form.preferredDate.value, details: form.details.value, privacyConsent: document.getElementById('bookingPrivacyConsent').checked, website: form.website.value } });
       form.reset(); notice(box, 'ok', data.message || 'Booking received!');
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (err) { notice(box, 'err', err.message); }
